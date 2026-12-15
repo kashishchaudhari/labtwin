@@ -1,0 +1,23 @@
+{
+  "spec": {
+    "target": 0.6,
+    "tol": 0.015,
+    "maxEtCl": 0.005
+  },
+  "budget": 8,
+  "seeds": 20,
+  "twin": {
+    "campaigns_reaching_spec": "20/20",
+    "median_runs_to_first_in_spec": 2,
+    "median_best_productivity_mmol_h": 1019,
+    "median_rig_hours": 3.3,
+    "prediction_error_run1_pct": 12,
+    "prediction_error_after_calibration_pct": 0.9
+  },
+  "factorial_81": {
+    "runs": 81,
+    "median_in_spec_hits": 4,
+    "median_best_productivity_mmol_h": 356,
+    "median_rig_hours": 47.9
+  }
+}

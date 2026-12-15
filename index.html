@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Flow Esterification Digital Twin</title>
+    <meta name="claude:search" content="Interactive digital twin of a flow chemistry rig with three syringe-style pumps, a heated coil reactor, inline FTIR and GC. Set reaction conditions or let the twin pick the next experiment; it simulates the run in a 3D scene, shows spectra and chromatograms, and recalibrates its kinetic model to hit a target conversion. Dark lab-dashboard layout, similar to a self-driving lab control panel." />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>Flow esterification digital twin</h1>
+        <p class="sub">AcOH + EtOH &rarr; EtOAc + H<sub>2</sub>O, HCl catalyst &middot; 3&times; M6 pumps &rarr; 10 mL heated coil &rarr; inline FTIR &rarr; at-line GC-FID</p>
+      </div>
+      <div class="pills">
+        <span class="pill" id="plantPill">Plant: simulated rig</span>
+        <span class="pill" id="rigClock">Rig time 0 min</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="viewport card">
+        <div id="rig"></div>
+        <div class="vp-note">Drag to orbit &middot; scroll to zoom &middot; model built in Blender from <code>rig_layout.json</code></div>
+      </section>
+
+      <aside class="card controls">
+        <h2>Goal</h2>
+        <div class="grid2">
+          <label>Target conversion (%)<input id="target" type="number" value="60" step="1" min="20" max="90" /></label>
+          <label>Tolerance (&plusmn; %)<input id="tol" type="number" value="1.5" step="0.5" min="0.5" /></label>
+          <label>Max EtCl / EtOAc (%)<input id="maxEtCl" type="number" value="0.5" step="0.1" min="0.1" /></label>
+          <label>Run budget<input id="budget" type="number" value="8" step="1" min="2" max="20" /></label>
+        </div>
+
+        <h2>Conditions <span class="hint">edit to test any experiment in silico</span></h2>
+        <div class="sliders">
+          <label>Temperature <b id="vT"></b><input id="T" type="range" min="30" max="120" step="1" value="60" /></label>
+          <label>Residence time <b id="vtau"></b><input id="tau" type="range" min="2" max="30" step="0.5" value="10" /></label>
+          <label>EtOH : AcOH <b id="vratio"></b><input id="ratio" type="range" min="1" max="5" step="0.1" value="2" /></label>
+          <label>HCl loading <b id="vcat"></b><input id="cat" type="range" min="0.5" max="5" step="0.1" value="2" /></label>
+        </div>
+        <div class="flows" id="flows"></div>
+        <div class="pred" id="pred"></div>
+
+        <div class="buttons">
+          <button id="runManual">Run these conditions</button>
+          <button id="runNext" class="primary">Twin picks next run</button>
+          <button id="runAll" class="primary">Run full campaign</button>
+          <button id="reset" class="ghost">Reset</button>
+        </div>
+        <div id="status" class="status">Ready. The first run uses the standard starting point (60 &deg;C, 10 min, 2:1, 2 mol% HCl).</div>
+
+        <h2>Twin parameters <span class="hint">re-fit after every run</span></h2>
+        <table class="params" id="params"></table>
+      </aside>
+
+      <section class="charts">
+        <div class="card"><h3>Campaign: conversion per run</h3><div class="chartbox" id="cCampaign"></div></div>
+        <div class="card"><h3>Inline FTIR, latest run (carbonyl region)</h3><div class="chartbox" id="cIR"></div></div>
+        <div class="card"><h3>GC-FID chromatogram, latest run</h3><div class="chartbox" id="cGC"></div></div>
+        <div class="card"><h3>IR trend to steady state, latest run</h3><div class="chartbox" id="cTrend"></div></div>
+      </section>
+
+      <section class="card results">
+        <div class="results-head">
+          <h2>Results</h2>
+          <div id="summary" class="summary"></div>
+          <div class="dl"><button id="copy" class="ghost">Copy CSV</button><button id="csv" class="ghost">Download CSV</button><button id="json" class="ghost">Download JSON</button></div>
+        </div>
+        <div class="tablewrap"><table id="table"></table></div>
+      </section>
+    </main>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

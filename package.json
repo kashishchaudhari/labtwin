@@ -1,0 +1,19 @@
+{
+  "name": "flow-esterification-digital-twin",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "campaign": "node scripts/run_campaign.mjs",
+    "rig": "blender --background --python blender/build_rig.py -- public/rig.glb"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}
