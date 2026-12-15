@@ -10,6 +10,8 @@ chromatogram and the numbers, then uses that data to choose the next experiment.
 - **Loop:** run → IR/GC → recalibrate → pick next run, until a target is hit and throughput is pushed
 - **Deploy:** static Vite app, deploys to Vercel with zero config
 
+**Live demo:** https://kashishchaudhari.github.io/labtwin/
+
 The case study is in [EXPERIMENT.md](EXPERIMENT.md): HCl-catalyzed esterification
 driven to a 60% conversion target under an impurity limit.
 
@@ -31,10 +33,11 @@ blender --background --python blender/build_rig.py -- public/rig.glb
 # or without the Blender app:  pip install bpy  &&  python blender/build_rig.py public/rig.glb
 ```
 
-## Deploy to Vercel
+## Deploy
 
-Push this folder to GitHub, then in Vercel choose **Add New → Project**, import the repo, and deploy.
-`vercel.json` already sets the Vite build and the `dist` output. From the CLI: `npx vercel --prod`.
+**GitHub Pages (live):** every push to `main` builds and deploys through `.github/workflows/pages.yml`.
+
+**Vercel:** import the repo in Vercel (**Add New → Project**) and deploy. `vercel.json` already sets the Vite build and the `dist` output.
 
 ## How it fits together
 
