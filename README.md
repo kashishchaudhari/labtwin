@@ -1,4 +1,4 @@
-# Flow esterification digital twin
+# FlowTwin: flow esterification digital twin
 
 A digital twin of a self-driving flow chemistry rig: three VICI M6 pumps, a
 heated coil reactor, inline FTIR and at-line GC-FID. Give it any experiment and
