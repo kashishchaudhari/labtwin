@@ -28,7 +28,7 @@ export function lineChart(container, opts) {
   container.innerHTML = '';
   const W = container.clientWidth || 420;
   const H = container.clientHeight || 220;
-  const m = { l: 46, r: 12, t: 26, b: 34 };
+  const m = { l: 46, r: 12, t: opts.series.length > 1 && W < 520 ? 42 : 26, b: 34 };
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, height: H, class: 'chart' }, container);
   const all = opts.series.flatMap((s) => s.points);
   if (!all.length) {

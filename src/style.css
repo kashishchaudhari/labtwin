@@ -18,7 +18,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding: 16px 20px 8px; }
+header { flex-wrap: wrap; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding: 16px 20px 8px; }
 h1 { font-size: 20px; margin: 0 0 4px; font-weight: 650; letter-spacing: -0.01em; }
 .sub { margin: 0; color: var(--text-secondary); font-size: 13px; }
 .pills { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -80,7 +80,8 @@ button:hover:not(:disabled) { filter: brightness(1.15); }
 .tip i { display: inline-block; width: 8px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
 .tiph { color: var(--text-secondary); }
 
-.results { grid-column: 1 / -1; padding: 12px 14px; }
+.results { grid-column: 1 / -1; padding: 12px 14px; min-width: 0; }
+.controls { min-width: 0; }
 .results-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .results-head h2 { margin: 0; }
 .summary { flex: 1; font-size: 13px; }
@@ -98,7 +99,7 @@ button:hover:not(:disabled) { filter: brightness(1.15); }
 tr.best td { background: rgba(51, 140, 237, 0.08); }
 
 @media (max-width: 1100px) {
-  main { grid-template-columns: 1fr; }
+  main { grid-template-columns: minmax(0, 1fr); }
   .controls { grid-row: auto; }
   .charts { grid-template-columns: 1fr; }
 }
