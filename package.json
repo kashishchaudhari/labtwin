@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "campaign": "node scripts/run_campaign.mjs",
-    "rig": "blender --background --python blender/build_rig.py -- public/rig.glb"
+    "rig": "blender --background --python blender/build_rig.py -- public/rig.glb",
+    "verify": "node scripts/verify.mjs"
   },
   "dependencies": {
     "three": "^0.170.0"

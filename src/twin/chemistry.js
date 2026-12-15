@@ -88,7 +88,7 @@ export function integratePFR(c0, T_C, tau, p, steps = null) {
   if (!steps) {
     // fastest local time scale -> keep RK4 step well inside its stability limit
     const lam = kf * c0.H * (c0.A + c0.B + (2 * c0.A) / p.Keq) + k2 * c0.B;
-    steps = Math.min(2000, Math.max(24, Math.ceil((lam * tau) / 0.7)));
+    steps = Math.min(100000, Math.max(24, Math.ceil((lam * tau) / 0.7)));
   }
   let c = { ...c0 };
   const h = tau / steps;

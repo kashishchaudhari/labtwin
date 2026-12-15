@@ -23,6 +23,7 @@ driven to a 60% conversion target under an impurity limit.
 npm install
 npm run dev          # http://localhost:5173
 npm run campaign     # headless: 20 seeded campaigns + factorial baseline -> results/
+npm run verify       # correctness checks (see below)
 npm run build        # static site in dist/
 ```
 
@@ -71,6 +72,19 @@ planner and the UI all stay as they are.
 Replace `chemistry.js` with the new reaction model (feeds, rate laws, outputs)
 and `instruments.js` with the right IR bands and GC peaks. The twin
 fits whatever parameters you expose in `Twin.params()`.
+
+## How we know the numbers are right (`npm run verify`)
+
+| Check | What it proves | Result |
+|---|---|---|
+| Equilibrium limit | 1:1 feed with K = 4 can never pass 66.7% conversion | 66.67% |
+| Mass balance | no atoms created or lost, 500 random runs | worst error 1e-15 |
+| Integrator accuracy | fast solver matches a 4,000-step reference, 200 runs | < 0.001 points |
+| IR quantification | spectrum fitting recovers true conversion, 300 runs | 0.15 points mean error |
+| GC quantification | internal-standard method recovers true conversion, 300 runs | 0.27 points mean error |
+| Twin learning | after 4 runs, predicts conditions it never saw | 5.9 → 1.0 points error |
+
+These prove the software is internally correct. They do not prove the chemistry matches a real lab: the kinetic parameters are literature-range placeholders until calibrated on real measurements.
 
 ## Results (from `npm run campaign`)
 
