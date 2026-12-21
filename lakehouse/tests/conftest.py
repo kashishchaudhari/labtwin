@@ -33,3 +33,18 @@ def assert_gold_matches(lake, db_path, expected_runs=12):
         assert g[2] == pytest.approx(etcl, abs=1e-12)
         assert (g[3], g[4], g[5]) == (ir, gc, pk)  # lineage survives the trip into the lake
         assert g[6] == n
+
+
+def delete_topics(bootstrap, prefix):
+    """Tests use their own topic prefix; drop those topics afterwards so the broker's
+    partition budget isn't used up by old test runs."""
+    from confluent_kafka.admin import AdminClient
+
+    admin = AdminClient({"bootstrap.servers": bootstrap})
+    topics = [t for t in admin.list_topics(timeout=10).topics if t.startswith(prefix)]
+    if topics:
+        for f in admin.delete_topics(topics).values():
+            try:
+                f.result()
+            except Exception:
+                pass

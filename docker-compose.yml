@@ -7,7 +7,7 @@ services:
       - start
       - --mode=dev-container
       - --smp=1
-      - --memory=1G
+      - --memory=1536M
       - --default-log-level=warn
       - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
       - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092

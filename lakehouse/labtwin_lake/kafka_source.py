@@ -21,11 +21,12 @@ class KafkaSource:
     initial_position: dict = {}
 
     def __init__(self, bootstrap: str, group: str = "labtwin-lake", prefix: str = "", topics=None, poll_s: float = 0.25,
-                 max_wait_s: float = 0.2):
+                 max_wait_s: float = 0.2, wait_for_topics_s: float = 0.0):
         self.bootstrap, self.group, self.prefix = bootstrap, group, prefix
         self.topics = [prefix + t for t in (topics or TOPICS)]
         self.poll_s = poll_s
-        self.max_wait_s = max_wait_s  # micro-batch trigger: max_lines reached OR this long since the first line
+        self.max_wait_s = max_wait_s
+        self.wait_for_topics_s = wait_for_topics_s  # micro-batch trigger: max_lines reached OR this long since the first line
         self.identity = f"kafka://{bootstrap}/{prefix}*?group={group}"
         self.last_meta: list[int] = []  # broker append time (ms) of each line in the last batch
         self._c = None
@@ -36,11 +37,17 @@ class KafkaSource:
             "enable.auto.commit": False, "enable.auto.offset.store": False,
             "auto.offset.reset": "earliest", "fetch.wait.max.ms": 50,
         })
-        md = self._c.list_topics(timeout=10)
+        deadline = time.monotonic() + self.wait_for_topics_s
+        while True:  # producers create the topics; give them a moment on a fresh broker
+            md = self._c.list_topics(timeout=10)
+            missing = [t for t in self.topics if t not in md.topics or md.topics[t].error is not None]
+            if not missing:
+                break
+            if time.monotonic() > deadline:
+                raise KafkaException(f"topics {missing} not found on {self.bootstrap}")
+            time.sleep(0.5)
         parts = []
         for t in self.topics:
-            if t not in md.topics or md.topics[t].error is not None:
-                raise KafkaException(f"topic {t} not found on {self.bootstrap}")
             for p in md.topics[t].partitions:
                 parts.append(TopicPartition(t, p, position.get(f"{t}:{p}", OFFSET_BEGINNING)))
         self._c.assign(parts)

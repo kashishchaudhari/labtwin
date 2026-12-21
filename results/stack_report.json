@@ -1,0 +1,35 @@
+{
+  "machine": "2 vCPU; broker, 3 services, lake consumer and API on one host",
+  "campaigns": [
+    {
+      "campaign_id": "lt-7-cb67afc3",
+      "optimizer": "twin",
+      "decisions": 10,
+      "runs": 12,
+      "single_process_s": 3.8,
+      "distributed_s": 6.1,
+      "overhead_per_run_ms": 195,
+      "identical_to_single_process": true
+    },
+    {
+      "campaign_id": "lt-9-cb67afc3",
+      "optimizer": "hybrid",
+      "decisions": 12,
+      "runs": 14,
+      "single_process_s": 5.6,
+      "distributed_s": 8.2,
+      "overhead_per_run_ms": 187,
+      "identical_to_single_process": true
+    },
+    {
+      "campaign_id": "lt-11-cb67afc3",
+      "optimizer": "gp",
+      "decisions": 20,
+      "runs": 25,
+      "single_process_s": 10.1,
+      "distributed_s": 15.8,
+      "overhead_per_run_ms": 227,
+      "identical_to_single_process": true
+    }
+  ]
+}

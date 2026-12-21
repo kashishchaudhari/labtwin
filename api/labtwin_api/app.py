@@ -1,0 +1,234 @@
+"""LabTwin API.
+
+Writes go to the broker (a campaign request is an event on `lab.campaign`; the planner
+service picks it up). Reads come from the lake, which the lake consumer keeps up to
+date from the broker. The API never talks to the services directly.
+
+Run:  uvicorn labtwin_api.app:app --port 8000   (from api/, with lakehouse/ importable)
+Env:  KAFKA_BOOTSTRAP, TOPIC_PREFIX, LAKE_DIR, ARTIFACT_DIR
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Literal
+
+from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel, Field
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lakehouse"))
+from labtwin_lake.query import connect  # noqa: E402
+
+# Must match DEFAULT_SPEC in src/twin/planner.js; campaign ids hash it (tested).
+DEFAULT_SPEC = {"target": 0.6, "tol": 0.015, "maxEtCl": 0.005}
+OPTIMIZERS = ("twin", "gp", "hybrid", "random")
+ARTIFACT_TYPES = {"ir_sha256": "chemical/x-jcamp-dx", "gc_sha256": "text/csv", "peaks_sha256": "application/json"}
+
+
+def stable_json(v) -> str:
+    """Same bytes as stableJson() in src/data/hash.js for the spec's plain numbers."""
+    return json.dumps(v, sort_keys=True, separators=(",", ":"))
+
+
+def campaign_id(seed: int) -> str:
+    return f"lt-{seed}-{hashlib.sha256(stable_json(DEFAULT_SPEC).encode()).hexdigest()[:8]}"
+
+
+class Settings:
+    def __init__(self):
+        self.bootstrap = os.environ.get("KAFKA_BOOTSTRAP", "localhost:19092")
+        self.prefix = os.environ.get("TOPIC_PREFIX", "")
+        self.lake = Path(os.environ.get("LAKE_DIR", "lake"))
+        self.artifacts = Path(os.environ.get("ARTIFACT_DIR", "artifacts"))
+
+
+class KafkaPublisher:
+    """Publishes campaign requests. Replaced by a fake in unit tests."""
+
+    def __init__(self, settings: Settings):
+        from confluent_kafka import Producer
+        self.settings = settings
+        self.p = Producer({"bootstrap.servers": settings.bootstrap, "enable.idempotence": True})
+
+    def publish(self, env: dict) -> None:
+        err = []
+        self.p.produce(self.settings.prefix + env["topic"], key=env["key"].encode(), value=json.dumps(env).encode(),
+                       on_delivery=lambda e, m: e and err.append(e))
+        if self.p.flush(10) or err:
+            raise HTTPException(503, f"broker did not acknowledge the request: {err or 'timeout'}")
+
+    def broker_ok(self) -> bool:
+        try:
+            self.p.list_topics(timeout=3)
+            return True
+        except Exception:
+            return False
+
+
+class CampaignRequest(BaseModel):
+    seed: int = Field(ge=0, le=1_000_000, description="seeds the simulated plant; also names the campaign")
+    decisions: int = Field(10, ge=1, le=40, description="experiments the optimizer may choose")
+    fault_rate: float = Field(0.3, ge=0, le=1, description="chance of an injected instrument fault per decision")
+    optimizer: Literal["twin", "gp", "hybrid", "random"] = "twin"
+
+
+def create_app(settings: Settings | None = None, publisher=None) -> FastAPI:
+    settings = settings or Settings()
+    app = FastAPI(title="LabTwin API", version="0.4.0",
+                  description="Start closed-loop campaigns on the LabTwin pipeline and query results with full lineage.")
+    state = {"publisher": publisher, "pending": {}}
+
+    def pub():
+        if state["publisher"] is None:
+            state["publisher"] = KafkaPublisher(settings)
+        return state["publisher"]
+
+    def lake():
+        return connect(settings.lake, live_gold=True)
+
+    def has(con, view):
+        return con.execute("SELECT count(*) FROM duckdb_views() WHERE view_name = ?", [view]).fetchone()[0] > 0
+
+    def rows(con, sql, params=()):
+        cur = con.execute(sql, list(params))
+        cols = [d[0] for d in cur.description]
+        return [dict(zip(cols, (v.isoformat() if isinstance(v, datetime) else v for v in r))) for r in cur.fetchall()]
+
+    def campaign_view(con, cid):
+        requested = rows(con, "SELECT * FROM campaign_requests WHERE key = ?", [cid]) if has(con, "campaign_requests") else []
+        statuses = rows(con, "SELECT * FROM campaign_status WHERE key = ? ORDER BY topic_offset", [cid]) if has(con, "campaign_status") else []
+        runs = rows(con, "SELECT * FROM run_summary WHERE campaign_id = ? ORDER BY decision_seq, attempt", [cid]) if has(con, "run_summary") else []
+        if not requested and not statuses and not runs:
+            if cid in state["pending"]:
+                return {"campaign_id": cid, "status": "queued", "request": state["pending"][cid], "runs": []}
+            return None
+        final = next((s for s in statuses if s["status"] in ("completed", "rejected")), None)
+        status = final["status"] if final else ("running" if statuses or runs else "queued")
+        spec = DEFAULT_SPEC
+        in_spec = [r for r in runs if r["status"] == "accepted" and abs(r["conv_gc"] - spec["target"]) <= spec["tol"]
+                   and r["etcl_ratio"] <= spec["maxEtCl"]]
+        best = max(in_spec, key=lambda r: r["etoac_mmol_h"], default=None)
+        req = requested[0] if requested else state["pending"].get(cid, {})
+        return {
+            "campaign_id": cid, "status": status, "detail": final.get("detail") if final else None,
+            "request": {k: req.get(k) for k in ("seed", "decisions", "fault_rate", "optimizer")},
+            "decisions_done": max((r["decision_seq"] for r in runs), default=0),
+            "runs_total": len(runs), "accepted": sum(r["status"] == "accepted" for r in runs),
+            "quarantined": sum(r["status"] == "quarantined" for r in runs),
+            "best_in_spec": None if not best else {"run_id": best["run_id"], "conv_gc": best["conv_gc"],
+                                                   "etcl_ratio": best["etcl_ratio"], "etoac_mmol_h": best["etoac_mmol_h"]},
+            "runs": [{k: r[k] for k in ("run_id", "decision_seq", "attempt", "status", "injected_fault", "optimizer", "T_C",
+                                        "tau_min", "ratio", "cat_mol_pct", "conv_gc", "etcl_ratio", "etoac_mmol_h", "failed_checks")}
+                     for r in runs],
+        }
+
+    @app.post("/campaigns", status_code=202, summary="Start a campaign")
+    def start_campaign(req: CampaignRequest, response: Response, publisher=Depends(pub)):
+        cid = campaign_id(req.seed)
+        con = lake()
+        if cid in state["pending"] or campaign_view(con, cid) is not None:
+            raise HTTPException(409, f"campaign {cid} already exists; use another seed")
+        now = datetime.now(timezone.utc)
+        env = {"topic": "lab.campaign", "key": cid, "offset": int(time.time() * 1000),
+               "event_time": now.isoformat().replace("+00:00", "Z"), "produced_at_ms": now.timestamp() * 1000,
+               "payload": {"campaign_id": cid, "request_id": f"req-{int(now.timestamp() * 1000)}", **req.model_dump()}}
+        publisher.publish(env)
+        state["pending"][cid] = req.model_dump()
+        response.headers["Location"] = f"/campaigns/{cid}"
+        return {"campaign_id": cid, "status": "queued", "status_url": f"/campaigns/{cid}"}
+
+    @app.get("/campaigns", summary="List campaigns")
+    def list_campaigns():
+        con = lake()
+        ids = set(state["pending"])
+        for view, col in (("campaign_requests", "key"), ("run_summary", "campaign_id")):
+            if has(con, view):
+                ids |= {r[0] for r in con.execute(f"SELECT DISTINCT {col} FROM {view}").fetchall()}
+        out = []
+        for cid in sorted(ids):
+            v = campaign_view(con, cid)
+            out.append({k: v[k] for k in ("campaign_id", "status") } | {"runs_total": len(v["runs"])})
+        return out
+
+    @app.get("/campaigns/{cid}", summary="Campaign status, runs and best in-spec result")
+    def get_campaign(cid: str):
+        v = campaign_view(lake(), cid)
+        if v is None:
+            raise HTTPException(404, f"no campaign {cid}")
+        return v
+
+    @app.get("/runs/{run_id}", summary="One run, as in the gold run summary")
+    def get_run(run_id: str):
+        con = lake()
+        r = rows(con, "SELECT * FROM run_summary WHERE run_id = ?", [run_id]) if has(con, "run_summary") else []
+        if not r:
+            raise HTTPException(404, f"no run {run_id}")
+        return r[0]
+
+    @app.get("/runs/{run_id}/lineage", summary="Decision -> command -> run -> raw files -> checks -> measurement")
+    def lineage(run_id: str):
+        con = lake()
+        run = rows(con, "SELECT * FROM runs WHERE run_id = ?", [run_id]) if has(con, "runs") else []
+        if not run:
+            raise HTTPException(404, f"no run {run_id}")
+        run = run[0]
+        one = lambda view, sql, p: (rows(con, sql, p) or [None])[0] if has(con, view) else None  # noqa: E731
+        decision = one("decisions", "SELECT * FROM decisions WHERE decision_id = ?", [run["decision_id"]])
+        command = one("commands", "SELECT * FROM commands WHERE decision_id = ?", [run["decision_id"]])
+        inst = one("instruments", "SELECT * FROM instruments WHERE key = ?", [run_id])
+        quality = one("quality", "SELECT * FROM quality WHERE key = ?", [run_id])
+        meas = one("measurements", "SELECT * FROM measurements WHERE key = ?", [run_id])
+        steady = one("steady", "SELECT * FROM steady WHERE key = ?", [run_id])
+        n_tel = con.execute("SELECT count(*) FROM telemetry WHERE run_id = ?", [run_id]).fetchone()[0] if has(con, "telemetry") else 0
+        artifacts = {k: {"sha256": inst[k], "media_type": t, "url": f"/artifacts/{inst[k]}"} for k, t in ARTIFACT_TYPES.items()} if inst else {}
+        return {
+            "run_id": run_id, "status": run["status"], "attempt": run["attempt"], "injected_fault": run["injected_fault"],
+            "calibration_id": run["calibration_id"],
+            "decision": decision and {k: decision[k] for k in ("decision_id", "seq", "optimizer", "reason", "T_C", "tau_min", "ratio", "cat_mol_pct", "predicted_conversion")},
+            "command": command and {k: command[k] for k in ("command_id", "q_a_ml_min", "q_b_ml_min", "q_c_ml_min", "t_set_c")},
+            "telemetry_readings": n_tel,
+            "steady_state": steady and {"steady_at_min": steady["steady_at_min"], "spikes_removed": steady["spikes_removed"]},
+            "raw_files": artifacts,
+            "quality": quality and {"status": quality["status"], "checks": json.loads(quality["checks_json"])},
+            "measurement": meas and {k: meas[k] for k in ("conv_gc", "conv_ir", "etcl_ratio", "etoac_mmol_h", "used_for_learning")}
+                           | {"derived_from": meas["derived_from"].split(",")},
+        }
+
+    @app.get("/artifacts/{sha256}", summary="A raw instrument file, verified against its hash", response_class=PlainTextResponse)
+    def artifact(sha256: str):
+        if len(sha256) != 64 or any(c not in "0123456789abcdef" for c in sha256):
+            raise HTTPException(422, "not a SHA-256 hex digest")
+        path = settings.artifacts / sha256
+        if not path.exists():
+            raise HTTPException(404, f"no artifact {sha256}")
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != sha256:
+            raise HTTPException(500, "stored file does not match its hash")
+        return PlainTextResponse(data.decode("utf-8"), headers={"X-Content-SHA256": sha256})
+
+    @app.get("/quality", summary="How often each check fires; daily data-quality KPIs")
+    def quality():
+        con = lake()
+        if not has(con, "run_summary"):
+            return {"check_stats": [], "daily_quality": []}
+        return {"check_stats": rows(con, "SELECT * FROM check_stats"), "daily_quality": rows(con, "SELECT * FROM daily_quality")}
+
+    @app.get("/health", summary="Broker reachable, lake freshness")
+    def health():
+        ckpt = settings.lake / "_state" / "checkpoint.json"
+        st = json.loads(ckpt.read_text()) if ckpt.exists() else None
+        ok = state["publisher"].broker_ok() if state["publisher"] is not None else pub().broker_ok()
+        return {"broker": "ok" if ok else "unreachable", "lake_batches": st["batches"] if st else 0,
+                "lake_events": st["lines"] if st else 0,
+                "lake_updated_s_ago": round(time.time() - ckpt.stat().st_mtime, 1) if st else None}
+
+    return app
+
+
+app = create_app()

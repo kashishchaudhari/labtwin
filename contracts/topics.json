@@ -1,14 +1,46 @@
 {
-  "doc": "Broker topic layout for the LabTwin event stream. Message key = envelope key (decision or run id), value = the envelope as JSON, identical to one line of the event log. Telemetry is spread over partitions by run, which keeps every run's readings in order.",
+  "doc": "Broker topic layout. 'topics' are the public event stream that the lake stores; 'internal' topics carry work between the pipeline services and are not stored. Message key = envelope key (campaign, decision or run id), value = the envelope as JSON, identical to one line of the event log. Telemetry is spread over partitions by run, which keeps every run's readings in order.",
   "timestamp_type": "LogAppendTime",
   "topics": {
-    "lab.decision": { "partitions": 1 },
-    "lab.command": { "partitions": 1 },
-    "rig.telemetry": { "partitions": 3 },
-    "rig.steady": { "partitions": 1 },
-    "rig.instrument": { "partitions": 1 },
-    "lab.quality": { "partitions": 1 },
-    "lab.measurement": { "partitions": 1 },
-    "lab.run": { "partitions": 1 }
+    "lab.decision": {
+      "partitions": 1
+    },
+    "lab.command": {
+      "partitions": 1
+    },
+    "rig.telemetry": {
+      "partitions": 3
+    },
+    "rig.steady": {
+      "partitions": 1
+    },
+    "rig.instrument": {
+      "partitions": 1
+    },
+    "lab.quality": {
+      "partitions": 1
+    },
+    "lab.measurement": {
+      "partitions": 1
+    },
+    "lab.run": {
+      "partitions": 1
+    },
+    "lab.campaign": {
+      "partitions": 1
+    },
+    "lab.campaign_status": {
+      "partitions": 1
+    }
+  },
+  "internal": {
+    "lab.run_request": {
+      "partitions": 1,
+      "doc": "planner -> rig: run this command (attempt 1, or the retry after a quarantine)"
+    },
+    "rig.raw": {
+      "partitions": 1,
+      "doc": "rig -> quality gate and planner: the raw instrument data of one run"
+    }
   }
 }

@@ -1,33 +1,305 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/kashishchaudhari/labtwin/contracts/events.schema.json",
-  "title": "LabTwin event log record",
-  "description": "One line of the event log (JSON Lines). Producers: src/pipeline/pipeline.js. Consumers: lakehouse/. Payload shape depends on topic.",
-  "type": "object",
-  "required": ["topic", "key", "offset", "event_time", "produced_at_ms", "payload"],
-  "properties": {
-    "topic": { "enum": ["lab.decision", "lab.command", "rig.telemetry", "rig.steady", "rig.instrument", "lab.quality", "lab.measurement", "lab.run"] },
-    "key": { "type": "string", "description": "partition key: decision id or run id" },
-    "offset": { "type": "integer", "minimum": 1, "description": "monotonic per topic" },
-    "event_time": { "type": "string", "format": "date-time", "description": "when it happened on the rig (UTC)" },
-    "produced_at_ms": { "type": "number", "description": "wall-clock time the producer wrote it (ms since epoch)" },
-    "payload": { "type": "object" }
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://github.com/kashishchaudhari/labtwin/contracts/events.schema.json",
+ "title": "LabTwin event log record",
+ "description": "One line of the event log (JSON Lines), or one broker message. Producers: src/pipeline/pipeline.js and services/. Consumers: lakehouse/. Payload shape depends on topic.",
+ "type": "object",
+ "required": [
+  "topic",
+  "key",
+  "offset",
+  "event_time",
+  "produced_at_ms",
+  "payload"
+ ],
+ "properties": {
+  "topic": {
+   "enum": [
+    "lab.decision",
+    "lab.command",
+    "rig.telemetry",
+    "rig.steady",
+    "rig.instrument",
+    "lab.quality",
+    "lab.measurement",
+    "lab.run",
+    "lab.campaign",
+    "lab.campaign_status"
+   ]
   },
-  "allOf": [
-    { "if": { "properties": { "topic": { "const": "rig.telemetry" } } },
-      "then": { "properties": { "payload": { "type": "object", "required": ["seq", "t_min", "channel", "value"],
-        "properties": { "seq": { "type": "integer", "minimum": 0 }, "t_min": { "type": "number", "minimum": 0 }, "channel": { "type": "string" }, "value": { "type": "number" } } } } } },
-    { "if": { "properties": { "topic": { "const": "lab.decision" } } },
-      "then": { "properties": { "payload": { "type": "object", "required": ["campaign_id", "decision_id", "seq", "optimizer", "reason", "conditions", "predicted_conversion"] } } } },
-    { "if": { "properties": { "topic": { "const": "lab.command" } } },
-      "then": { "properties": { "payload": { "type": "object", "required": ["command_id", "decision_id", "q_a_ml_min", "q_b_ml_min", "q_c_ml_min", "t_set_c"] } } } },
-    { "if": { "properties": { "topic": { "const": "rig.instrument" } } },
-      "then": { "properties": { "payload": { "type": "object", "required": ["ir_sha256", "gc_sha256", "peaks_sha256"] } } } },
-    { "if": { "properties": { "topic": { "const": "lab.quality" } } },
-      "then": { "properties": { "payload": { "type": "object", "required": ["status", "checks"] } } } },
-    { "if": { "properties": { "topic": { "const": "lab.measurement" } } },
-      "then": { "properties": { "payload": { "type": "object", "required": ["conv_gc", "conv_ir", "etcl_ratio", "etoac_mmol_h", "derived_from"] } } } },
-    { "if": { "properties": { "topic": { "const": "lab.run" } } },
-      "then": { "properties": { "payload": { "type": "object", "required": ["run_id", "decision_id", "attempt", "status"] } } } }
-  ]
+  "key": {
+   "type": "string",
+   "description": "partition key: campaign, decision or run id"
+  },
+  "offset": {
+   "type": "integer",
+   "minimum": 1,
+   "description": "monotonic per topic"
+  },
+  "event_time": {
+   "type": "string",
+   "format": "date-time",
+   "description": "when it happened on the rig (UTC)"
+  },
+  "produced_at_ms": {
+   "type": "number",
+   "description": "wall-clock time the producer wrote it (ms since epoch)"
+  },
+  "payload": {
+   "type": "object"
+  }
+ },
+ "allOf": [
+  {
+   "if": {
+    "properties": {
+     "topic": {
+      "const": "rig.telemetry"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "payload": {
+      "type": "object",
+      "required": [
+       "seq",
+       "t_min",
+       "channel",
+       "value"
+      ],
+      "properties": {
+       "seq": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "t_min": {
+        "type": "number",
+        "minimum": 0
+       },
+       "channel": {
+        "type": "string"
+       },
+       "value": {
+        "type": "number"
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "topic": {
+      "const": "lab.decision"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "payload": {
+      "type": "object",
+      "required": [
+       "campaign_id",
+       "decision_id",
+       "seq",
+       "optimizer",
+       "reason",
+       "conditions",
+       "predicted_conversion"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "topic": {
+      "const": "lab.command"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "payload": {
+      "type": "object",
+      "required": [
+       "command_id",
+       "decision_id",
+       "q_a_ml_min",
+       "q_b_ml_min",
+       "q_c_ml_min",
+       "t_set_c"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "topic": {
+      "const": "rig.instrument"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "payload": {
+      "type": "object",
+      "required": [
+       "ir_sha256",
+       "gc_sha256",
+       "peaks_sha256"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "topic": {
+      "const": "lab.quality"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "payload": {
+      "type": "object",
+      "required": [
+       "status",
+       "checks"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "topic": {
+      "const": "lab.measurement"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "payload": {
+      "type": "object",
+      "required": [
+       "conv_gc",
+       "conv_ir",
+       "etcl_ratio",
+       "etoac_mmol_h",
+       "derived_from"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "topic": {
+      "const": "lab.run"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "payload": {
+      "type": "object",
+      "required": [
+       "run_id",
+       "decision_id",
+       "attempt",
+       "status"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "topic": {
+      "const": "lab.campaign"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "payload": {
+      "type": "object",
+      "required": [
+       "campaign_id",
+       "seed",
+       "decisions",
+       "fault_rate",
+       "optimizer"
+      ],
+      "properties": {
+       "seed": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "decisions": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 40
+       },
+       "fault_rate": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       "optimizer": {
+        "enum": [
+         "twin",
+         "gp",
+         "hybrid",
+         "random"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "topic": {
+      "const": "lab.campaign_status"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "payload": {
+      "type": "object",
+      "required": [
+       "campaign_id",
+       "status",
+       "decisions_done",
+       "runs"
+      ],
+      "properties": {
+       "status": {
+        "enum": [
+         "running",
+         "completed",
+         "rejected"
+        ]
+       }
+      }
+     }
+    }
+   }
+  }
+ ]
 }

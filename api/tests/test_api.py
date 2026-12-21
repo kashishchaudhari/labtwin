@@ -1,0 +1,106 @@
+"""API against a lake built from the committed sample campaign (no broker needed)."""
+import sys as _sys
+from pathlib import Path as _Path
+
+ROOT = _Path(__file__).resolve().parents[2]
+for _p in (ROOT / "api", ROOT / "lakehouse"):
+    if str(_p) not in _sys.path:
+        _sys.path.insert(0, str(_p))
+
+import hashlib
+import sqlite3
+
+import pytest
+from fastapi.testclient import TestClient
+
+from labtwin_api.app import Settings, campaign_id, create_app
+from labtwin_lake.consumer import Consumer
+
+SAMPLE_DB = ROOT / "results" / "labtwin.sqlite"
+
+
+class FakePublisher:
+    def __init__(self):
+        self.sent = []
+
+    def publish(self, env):
+        self.sent.append(env)
+
+    def broker_ok(self):
+        return True
+
+
+@pytest.fixture(scope="module")
+def client(tmp_path_factory):
+    d = tmp_path_factory.mktemp("api")
+    Consumer(d / "lake").consume(ROOT / "results" / "events.jsonl.gz")
+    art = d / "artifacts"
+    art.mkdir()
+    for h, content in sqlite3.connect(SAMPLE_DB).execute("SELECT hash, content FROM artifacts"):
+        (art / h).write_bytes(content if isinstance(content, bytes) else content.encode())
+    s = Settings()
+    s.lake, s.artifacts = d / "lake", art
+    pub = FakePublisher()
+    c = TestClient(create_app(s, pub))
+    c.publisher = pub
+    return c
+
+
+def test_campaign_ids_match_the_javascript_pipeline():
+    assert campaign_id(7) == "lt-7-cb67afc3"   # the id src/pipeline/pipeline.js gives seed 7
+
+
+def test_campaign_view_summarizes_the_runs(client):
+    v = client.get("/campaigns/lt-7-cb67afc3").json()
+    assert v["runs_total"] == 12 and v["accepted"] + v["quarantined"] == 12
+    assert v["decisions_done"] == 10
+    best = v["best_in_spec"]
+    assert best and abs(best["conv_gc"] - 0.6) <= 0.015 and best["etcl_ratio"] <= 0.005
+    assert client.get("/campaigns").json() == [{"campaign_id": "lt-7-cb67afc3", "status": "running", "runs_total": 12}]
+
+
+def test_lineage_runs_from_decision_to_verified_raw_files(client):
+    run_id = client.get("/campaigns/lt-7-cb67afc3").json()["runs"][0]["run_id"]
+    lin = client.get(f"/runs/{run_id}/lineage").json()
+    assert lin["decision"]["decision_id"] == run_id.rsplit("-a", 1)[0]
+    assert lin["command"]["command_id"].endswith("-cmd") and lin["telemetry_readings"] > 0
+    assert len(lin["quality"]["checks"]) == 10
+    assert set(lin["measurement"]["derived_from"]) == {f["sha256"] for f in lin["raw_files"].values()}
+    for f in lin["raw_files"].values():
+        r = client.get(f["url"])
+        assert r.status_code == 200 and hashlib.sha256(r.content).hexdigest() == f["sha256"]
+
+
+def test_a_tampered_raw_file_is_refused(client, tmp_path):
+    run_id = client.get("/campaigns/lt-7-cb67afc3").json()["runs"][0]["run_id"]
+    sha = client.get(f"/runs/{run_id}/lineage").json()["raw_files"]["peaks_sha256"]["sha256"]
+    s = Settings()
+    s.lake, s.artifacts = tmp_path, tmp_path
+    (tmp_path / sha).write_text("not the original bytes")
+    r = TestClient(create_app(s, FakePublisher())).get(f"/artifacts/{sha}")
+    assert r.status_code == 500
+
+
+def test_starting_a_campaign_publishes_one_event(client):
+    r = client.post("/campaigns", json={"seed": 42, "decisions": 5, "optimizer": "hybrid"})
+    assert r.status_code == 202 and r.headers["location"] == "/campaigns/lt-42-cb67afc3"
+    env = client.publisher.sent[-1]
+    assert env["topic"] == "lab.campaign" and env["key"] == "lt-42-cb67afc3"
+    assert {k: env["payload"][k] for k in ("seed", "decisions", "fault_rate", "optimizer")} == {"seed": 42, "decisions": 5, "fault_rate": 0.3, "optimizer": "hybrid"}
+    assert client.get("/campaigns/lt-42-cb67afc3").json()["status"] == "queued"
+
+
+def test_requests_are_validated(client):
+    assert client.post("/campaigns", json={"seed": 7}).status_code == 409          # exists in the lake
+    assert client.post("/campaigns", json={"seed": 43, "decisions": 99}).status_code == 422
+    assert client.post("/campaigns", json={"seed": 43, "optimizer": "magic"}).status_code == 422
+    assert client.get("/runs/nope").status_code == 404
+    assert client.get("/artifacts/xyz").status_code == 422
+
+
+def test_quality_and_health(client):
+    q = client.get("/quality").json()
+    assert {c["check_id"] for c in q["check_stats"]} >= {"mass_balance", "gc_internal_standard"}
+    assert sum(d["runs"] for d in q["daily_quality"]) == 12
+    assert client.get("/health").json()["broker"] == "ok"
+    assert client.get("/openapi.json").json()["info"]["title"] == "LabTwin API"

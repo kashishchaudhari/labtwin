@@ -33,7 +33,7 @@ export const CALIBRATION = {
 
 const now = () => performance.now();
 
-class RunStream {
+export class RunStream {
   constructor(tau) {
     this.tau = tau;
     this.events = [];

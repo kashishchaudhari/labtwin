@@ -39,7 +39,7 @@ def main() -> None:
         Consumer(a.lake).consume(a.log, batch_lines=a.batch, follow=a.follow, idle_exit_s=a.idle_exit, on_batch=show)
     elif a.cmd == "consume-kafka":
         from .kafka_source import KafkaSource
-        src = KafkaSource(a.bootstrap, group=a.group, prefix=a.prefix, max_wait_s=a.max_wait)
+        src = KafkaSource(a.bootstrap, group=a.group, prefix=a.prefix, max_wait_s=a.max_wait, wait_for_topics_s=60)
         try:
             Consumer(a.lake).consume(src, batch_lines=a.batch, follow=a.follow, idle_exit_s=a.idle_exit, on_batch=show)
         finally:

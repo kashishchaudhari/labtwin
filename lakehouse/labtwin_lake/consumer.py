@@ -43,6 +43,8 @@ SIMPLE_TABLES = {
     "lab.quality": "quality",
     "lab.measurement": "measurements",
     "lab.run": "runs",
+    "lab.campaign": "campaign_requests",
+    "lab.campaign_status": "campaign_status",
 }
 
 
@@ -275,4 +277,8 @@ def flatten(topic: str, p: dict) -> dict:
     if topic == "lab.run":
         return {"run_id": p["run_id"], "decision_id": p["decision_id"], "attempt": p["attempt"], "status": p["status"],
                 "injected_fault": p.get("injected_fault"), "steady_at_min": p.get("steady_at_min"), "calibration_id": p.get("calibration_id")}
+    if topic == "lab.campaign":
+        return {k: p.get(k) for k in ("seed", "decisions", "fault_rate", "optimizer", "request_id")}
+    if topic == "lab.campaign_status":
+        return {k: p.get(k) for k in ("status", "decisions_done", "runs", "detail")}
     return {}

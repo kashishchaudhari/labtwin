@@ -18,10 +18,12 @@ instrument files behind each result.
 - **Four pluggable optimizers**, benchmarked head to head: physics twin, Gaussian-process Bayesian optimization, a hybrid of the two, and random search
 - **Standard formats:** IR spectra as JCAMP-DX, campaigns as Open Reaction Database-style JSON, the whole run history as a SQLite file
 - **Lakehouse:** every event lands in a bronze/silver/gold Parquet lake through a checkpointed, crash-safe consumer; DuckDB queries it; 1M events ingest in about 14 s on 2 vCPUs
+- **Distributed pipeline:** outside the browser, the loop runs as three services (planner, rig, quality gate) that talk only through Kafka topics, with exactly-once transactions; any of them can be killed mid-campaign and the results stay identical to the single-process run
+- **HTTP API:** start a campaign, follow it, and pull any run's lineage down to its hash-verified raw instrument files (FastAPI, OpenAPI docs)
 - **Real message broker:** the same pipeline streams to Redpanda (Kafka API) through an idempotent producer; the lake consumer resumes from its own checkpoint after a crash with nothing lost or duplicated, and each event lands in the lake about 0.17 s (p95) after it is emitted
 - **Shared data contracts:** one JSON contract per source drives both the browser quality gate and the Python consumer
 - **Real data:** 1.17M readings from the PRONTO multiphase flow benchmark run through the same pipeline; it quarantines real sensor glitches, reports schema drift, and an operating-point-aware monitor separates faults from setpoint changes
-- **CI:** every push runs the 23 JavaScript checks, the build, 13 Python tests (two on real PRONTO rows) and 5 tests against a live Redpanda broker before deploying
+- **CI:** every push runs the 23 JavaScript checks, the build, 20 Python tests (two on real PRONTO rows) and 7 tests against a live Redpanda broker, including killing each service mid-campaign, before deploying
 - **3D rig** modeled in Blender, rendered with three.js; static site on GitHub Pages, no backend or API keys
 
 The case study is in [EXPERIMENT.md](EXPERIMENT.md): HCl-catalyzed esterification
@@ -39,15 +41,19 @@ npm run benchmark    # 4 optimizers x 20 identical plants, 8- and 16-run budgets
 npm run campaign     # 20 seeded campaigns vs an 81-run factorial screen
 npm run build        # static site in dist/
 
-pip install -r lakehouse/requirements.txt
-pytest lakehouse/tests                                                   # 13 tests: exactly-once, replay, lineage, real PRONTO rows
+pip install -r lakehouse/requirements.txt -r api/requirements.txt
+pytest lakehouse/tests api/tests                                         # 20 tests: exactly-once, replay, lineage, PRONTO rows, API
 python -m labtwin_lake consume results/events.jsonl.gz --lake /tmp/lake   # run from lakehouse/
 python -m labtwin_lake gold --lake /tmp/lake
 
 npm run broker:up                                    # Redpanda via Docker (docker-compose.yml)
+python scripts/run_stack.py                          # planner, rig, gate, lake consumer, API on :8000
+curl -X POST localhost:8000/campaigns -H 'content-type: application/json' -d '{"seed": 7, "decisions": 10}'
+curl localhost:8000/campaigns/lt-7-cb67afc3          # status, runs, best in-spec result; docs at /docs
+
 npm run stream -- --pace 40                          # campaign -> broker topics, paced like a real rig
 python -m labtwin_lake consume-kafka --lake /tmp/lake_k --follow   # run from lakehouse/
-KAFKA_BOOTSTRAP=localhost:19092 pytest lakehouse/tests/test_broker.py
+KAFKA_BOOTSTRAP=localhost:19092 pytest lakehouse/tests/test_broker.py api/tests/test_stack.py   # 7 tests, incl. crashes
 npm run broker:down
 ```
 
@@ -159,6 +165,42 @@ events for the demo campaign). A Python consumer turns that log into a queryable
 | One day of telemetry (partition pruning) | 9 ms |
 
 Full table: `results/scale_report.md`.
+
+## Distributed pipeline and API
+
+In the browser the closed loop runs in one process. `services/` runs the same loop as
+separate programs that share nothing but the broker:
+
+```
+            POST /campaigns                                                      GET /campaigns, /runs/{id}/lineage,
+  client ─────────────────▶ API ──lab.campaign──┐                                     /artifacts/{sha}, /quality
+                                                 ▼                                          ▲
+                     ┌──────────────── planner (twin + optimizer) ◀── lab.run, rig.raw ─┐  │
+                     │ lab.decision, lab.command, lab.run_request                         │  │
+                     ▼                                                                    │  │
+                    rig (plant: pumps, heater, IR, GC) ── rig.telemetry, rig.raw ──▶ quality gate ── artifacts/ (by SHA-256)
+                                                                                          │
+                       all public topics ──▶ lake consumer ──▶ bronze / silver / gold ──────┘ (API reads the lake)
+```
+
+- **Exactly-once between services.** Each service commits its output messages and the input offsets they used in one Kafka transaction (librdkafka via `@confluentinc/kafka-javascript`), and every reader uses `read_committed`, so a crash can't leave half a result behind or publish one twice.
+- **State without a database.** The services are deterministic. On start, each re-reads its input topics from the beginning: messages before its committed offsets rebuild its state (the twin, the plant's random streams, half-assembled runs) with outputs suppressed; later messages are processed live. A restarted instance fences its zombie predecessor through the transactional id. (Production would add state snapshots so the replay doesn't grow forever.)
+- **Same science, proven.** `scripts/reference_run.mjs` runs the single-process pipeline on the same seed. Tests compare every run's status, GC conversion, impurity ratio, raw-file hashes and telemetry count, and they match exactly, including when each service is SIGKILLed mid-campaign.
+- **The API never calls a service.** Writes are events (`lab.campaign`), reads come from the lake. Campaign ids are computed exactly as the JavaScript pipeline computes them (tested), duplicates get 409, invalid requests 422, and raw files are re-hashed before they're served (a tampered file gets 500).
+
+Results (`scripts/bench_stack.py`, [results/stack_report.md](results/stack_report.md); one 2-vCPU host runs the broker, three services, the lake consumer and the API):
+
+| Campaign | Single process | Distributed (API request → completed in the lake) | Same results |
+|---|---|---|---|
+| 10 decisions, twin optimizer (12 runs) | 3.8 s | 6.1 s | yes |
+| 12 decisions, hybrid (14 runs) | 5.6 s | 8.2 s | yes |
+| 20 decisions, Gaussian-process BO (25 runs) | 10.1 s | 15.8 s | yes |
+
+About 0.2 s of overhead per run for three transactional hops, the lake and the API, which is negligible next to a real run's 10+ minutes of rig time.
+
+**Crash test** (`api/tests/test_stack.py`, in CI): during a 12-decision campaign the planner, the gate, the rig and the lake consumer are each SIGKILLed and restarted in turn. The campaign finishes with exactly the single-process results and no duplicate rows anywhere in the lake.
+
+Not done yet: the services run as processes (only the broker is in a container), the API has no authentication, and one instance per service is assumed.
 
 ## Streaming through a real broker
 
@@ -300,6 +342,9 @@ scripts/           verify, pipeline, baseline, benchmark_optimizers, run_campaig
 contracts/         event schema (JSON Schema), broker topic layout, LabTwin and PRONTO channel contracts
 lakehouse/         Python consumer (bronze/silver/gold Parquet) from a log file or Kafka, DuckDB
                    views, PRONTO reader and monitors, scale and broker benchmarks, tests
+services/          planner, rig and quality-gate services + their transactional runtime
+api/               FastAPI app: campaigns, runs, lineage, verified raw files, quality KPIs
+scripts/run_stack.py  starts the services, lake consumer and API, restarting any that die
 docker-compose.yml Redpanda broker for the streaming path
 ```
 
@@ -310,9 +355,9 @@ gate, provenance store, twin and UI stay as they are.
 
 ## Roadmap
 
-- A multi-node broker across machines, with replication, TLS and network latency measured
+- Container images for each service, a multi-node broker with replication and TLS, and API authentication
+- State snapshots so restarted services don't replay their whole input history
 - Operating-point-aware monitoring with dynamics (lagged inputs) and per-fault diagnosis on PRONTO, using the alarm logs too
-- A small API with per-user campaigns, so remote users can submit goals and fetch results
 - Calibration and hold-out validation against published esterification kinetics
 - More benchmark seeds, and plants whose chemistry differs from the twin's model, to test whether the hybrid's edge holds
 

@@ -18,7 +18,7 @@ BOOTSTRAP = os.environ.get("KAFKA_BOOTSTRAP")
 pytestmark = pytest.mark.skipif(not BOOTSTRAP, reason="set KAFKA_BOOTSTRAP to run against a broker")
 pytest.importorskip("confluent_kafka")
 
-from conftest import ROOT, assert_gold_matches  # noqa: E402
+from conftest import ROOT, assert_gold_matches, delete_topics  # noqa: E402
 from labtwin_lake.consumer import Consumer  # noqa: E402
 from labtwin_lake.kafka_source import KafkaSource  # noqa: E402
 from labtwin_lake.query import connect  # noqa: E402
@@ -43,7 +43,8 @@ def campaign(tmp_path_factory):
     db = tmp_path_factory.mktemp("broker") / "run.sqlite"
     summary = produce(prefix, db)
     assert summary["by_topic"] == EXPECTED
-    return prefix, db
+    yield prefix, db
+    delete_topics(BOOTSTRAP, prefix)
 
 
 def raw_and_dedup(lake):
@@ -60,7 +61,7 @@ def test_campaign_through_the_broker_matches_the_provenance_store(campaign, tmp_
     src = KafkaSource(BOOTSTRAP, group=f"g-{uuid.uuid4().hex[:6]}", prefix=prefix)
     Consumer(tmp_path / "lake").consume(src, batch_lines=700)
     state = json.loads((tmp_path / "lake" / "_state" / "checkpoint.json").read_text())
-    assert state["position"] == src.end_offsets()            # everything on the broker was consumed
+    assert state["position"] == {k: v for k, v in src.end_offsets().items() if v}   # everything on the broker was consumed
     acc = state["accounting"]
     for topic, n in EXPECTED.items():
         assert acc[f"{topic}:in"] == n == acc[f"{topic}:silver"] + acc.get(f"{topic}:quarantined", 0)
@@ -133,6 +134,7 @@ def test_streaming_latency_while_the_campaign_runs(tmp_path):
     Consumer(tmp_path / "lake").consume(src, batch_lines=2000, follow=True, poll_s=0.02, idle_exit_s=4, on_batch=on_batch)
     proc.wait(timeout=60)
     src.close()
+    delete_topics(BOOTSTRAP, prefix)
     assert len(e2e) == sum(EXPECTED.values())
     p95_consume, p95_e2e = np.percentile(consume_leg, 95), np.percentile(e2e, 95)
     print(f"\nbroker -> lake p95 {p95_consume:.0f} ms; produced -> lake p95 {p95_e2e:.0f} ms")

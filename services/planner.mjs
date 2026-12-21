@@ -1,0 +1,105 @@
+// Planner service: owns each campaign's twin and optimizer. Starts campaigns, learns
+// from runs that passed the gate, decides the next experiment, and asks for one retry
+// when a run is quarantined.
+//   in: lab.campaign, lab.run, rig.raw   out: lab.decision, lab.command, lab.run_request, lab.campaign_status
+import { startService } from './runtime.mjs';
+import { sha256, stableJson } from '../src/data/hash.js';
+import { flowsFromConditions } from '../src/twin/chemistry.js';
+import { FAULTS } from '../src/twin/plant.js';
+import { Twin } from '../src/twin/twin.js';
+import { mulberry32 } from '../src/twin/rng.js';
+import { DEFAULT_SPEC, START } from '../src/twin/planner.js';
+import { OPTIMIZERS } from '../src/optimizers/index.js';
+
+const EPOCH_MS = Date.UTC(2027, 0, 4, 9, 0, 0); // same rig clock origin as the browser pipeline
+const FAULT_NAMES = Object.keys(FAULTS);
+
+function decide(c, bus) {
+  // same random streams, in the same order, as scripts/pipeline.mjs
+  const fault = c.faultRng() < c.faultRate ? FAULT_NAMES[Math.floor(c.faultRng() * FAULT_NAMES.length)] : null;
+  const plan = c.nextPlan ?? (c.twin.history.length ? c.optimizer.propose({ twin: c.twin, spec: c.spec, rng: c.rng }) : { cond: { ...START }, reason: 'Starting point (standard first run)' });
+  c.nextPlan = null;
+  const seq = ++c.decisionSeq;
+  const decisionId = `${c.id}-d${String(seq).padStart(3, '0')}`;
+  const pred = c.twin.predict(plan.cond);
+  const flows = flowsFromConditions(plan.cond);
+  const at = new Date(EPOCH_MS + c.clock * 60000).toISOString();
+  bus.publish('lab.decision', decisionId, at, {
+    campaign_id: c.id, decision_id: decisionId, seq, optimizer: c.optimizer.id, reason: plan.reason,
+    conditions: plan.cond, predicted_conversion: pred.X, predicted_etcl_ratio: pred.etclRatio,
+  });
+  const commandId = `${decisionId}-cmd`;
+  bus.publish('lab.command', decisionId, at, {
+    command_id: commandId, decision_id: decisionId, q_a_ml_min: flows.qA, q_b_ml_min: flows.qB, q_c_ml_min: flows.qC, t_set_c: plan.cond.T,
+  });
+  c.current = { decisionId, commandId, cond: plan.cond, fault };
+  requestRun(c, 1, bus);
+}
+
+function requestRun(c, attempt, bus) {
+  const { decisionId, commandId, cond, fault } = c.current;
+  const runId = `${decisionId}-a${attempt}`;
+  bus.publish('lab.run_request', runId, new Date(EPOCH_MS + c.clock * 60000).toISOString(), {
+    campaign_id: c.id, seed: c.seed, epoch_ms: EPOCH_MS, decision_id: decisionId, command_id: commandId,
+    run_id: runId, attempt, conditions: cond, fault: attempt === 1 ? fault : null,
+  });
+}
+
+function status(c, s, bus, detail = null) {
+  bus.publish('lab.campaign_status', c.id, new Date(EPOCH_MS + c.clock * 60000).toISOString(), {
+    campaign_id: c.id, status: s, decisions_done: c.decisionSeq, runs: c.runs, detail,
+  });
+}
+
+await startService({
+  name: 'planner',
+  inputs: ['lab.campaign', 'lab.run', 'rig.raw'],
+  init: () => ({ campaigns: new Map(), pending: new Map() }),
+  async handle(topic, env, { replay, state, bus, log }) {
+    const p = env.payload;
+    if (topic === 'lab.campaign') {
+      const id = `lt-${p.seed}-${(await sha256(stableJson(DEFAULT_SPEC))).slice(0, 8)}`;
+      if (state.campaigns.has(id) || id !== p.campaign_id || !OPTIMIZERS[p.optimizer]) {
+        log(`rejected campaign request ${p.campaign_id}`);
+        bus.publish('lab.campaign_status', p.campaign_id, env.event_time, {
+          campaign_id: p.campaign_id, status: 'rejected', decisions_done: 0, runs: 0,
+          detail: state.campaigns.has(id) ? 'campaign already exists' : 'invalid request',
+        });
+        return !replay;
+      }
+      const c = {
+        id, seed: p.seed, spec: DEFAULT_SPEC, decisions: p.decisions, faultRate: p.fault_rate, optimizer: OPTIMIZERS[p.optimizer],
+        twin: new Twin(), rng: mulberry32(11), faultRng: mulberry32(p.seed + 99), decisionSeq: 0, runs: 0, clock: 0, nextPlan: null, current: null,
+      };
+      state.campaigns.set(id, c);
+      status(c, 'running', bus);
+      decide(c, bus);
+      return !replay;
+    }
+
+    // lab.run (verdict) and rig.raw (the data to learn from) can arrive in either order
+    const item = state.pending.get(env.key) ?? { run: null, raw: null, live: false };
+    state.pending.set(env.key, item);
+    item.live ||= !replay;
+    if (topic === 'lab.run') item.run = p;
+    else item.raw = p;
+    if (!item.run || !item.raw) return false;
+    state.pending.delete(env.key);
+
+    const c = state.campaigns.get(item.run.campaign_id);
+    if (!c) return false;
+    c.runs++;
+    c.clock = item.raw.rig_minutes;
+    const accepted = item.run.status === 'accepted';
+    if (accepted) {
+      const r = item.raw;
+      c.twin.add({ cond: r.conditions, flowsSet: r.flows_set, ir: r.ir, gc: r.gc, t_ss: r.t_ss, startClock: r.start_clock, rigMinutes: r.rig_minutes });
+      c.twin.calibrate();
+      c.nextPlan = c.optimizer.propose({ twin: c.twin, spec: c.spec, rng: c.rng });
+    }
+    if (!accepted && item.run.attempt === 1) requestRun(c, 2, bus); // one retry, without the injected fault
+    else if (c.decisionSeq < c.decisions) decide(c, bus);
+    else status(c, 'completed', bus);
+    return item.live;
+  },
+});

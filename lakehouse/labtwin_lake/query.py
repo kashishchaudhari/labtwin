@@ -14,10 +14,14 @@ SILVER_KEYS = {
     "quality": "key",
     "measurements": "key",
     "runs": "run_id",
+    "campaign_requests": "key",
+    "campaign_status": "key, status",
 }
 
 
-def connect(lake: str | Path, database: str = ":memory:") -> duckdb.DuckDBPyConnection:
+def connect(lake: str | Path, database: str = ":memory:", live_gold: bool = False) -> duckdb.DuckDBPyConnection:
+    """Silver views over the lake. live_gold=True also defines the gold tables as views
+    computed on the fly (for the API), instead of reading materialized gold files."""
     lake = Path(lake)
     con = duckdb.connect(database)
     tel = lake / "silver" / "telemetry"
@@ -43,6 +47,12 @@ def connect(lake: str | Path, database: str = ":memory:") -> duckdb.DuckDBPyConn
     q = lake / "quarantine"
     if q.exists() and any(q.glob("*.parquet")):
         con.execute(f"CREATE OR REPLACE VIEW quarantine AS SELECT * FROM read_parquet('{q.as_posix()}/*.parquet')")
+    if live_gold:
+        have = {r[0] for r in con.execute("SELECT view_name FROM duckdb_views() WHERE NOT internal").fetchall()}
+        if {"runs", "decisions", "commands", "measurements", "quality", "instruments", "steady", "telemetry"} <= have:
+            for name, sql in GOLD.items():
+                con.execute(f"CREATE OR REPLACE VIEW {name} AS {sql}")
+        return con
     g = lake / "gold"
     if g.exists():
         for f in g.glob("*.parquet"):

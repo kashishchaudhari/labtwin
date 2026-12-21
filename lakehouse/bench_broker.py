@@ -32,6 +32,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from labtwin_lake.consumer import Consumer  # noqa: E402
 from labtwin_lake.kafka_source import TOPICS, KafkaSource  # noqa: E402
 from labtwin_lake.query import connect  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent / "tests"))
+from conftest import delete_topics  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 BOOT = os.environ.get("KAFKA_BOOTSTRAP", "localhost:19092")
@@ -69,6 +71,7 @@ def live(decisions=40, pace=0):
     proc.wait(timeout=120)
     prod = json.loads(proc.stdout.read().strip().splitlines()[-1])
     src.close()
+    delete_topics(BOOT, prefix)
     return {
         "decisions": decisions, "pace_ms_per_rig_minute": pace, "events": len(e2e), "producer_seconds": prod["seconds"],
         "micro_batches": len(sizes), "median_batch_lines": int(np.median(sizes)),
@@ -115,8 +118,9 @@ def throughput(log: Path):
     Consumer(lake).consume(src, batch_lines=200_000)
     consume_s = time.perf_counter() - t0
     state = json.loads((lake / "_state" / "checkpoint.json").read_text())
-    caught_up = state["position"] == src.end_offsets()
+    caught_up = state["position"] == {k: v for k, v in src.end_offsets().items() if v}
     src.close()
+    delete_topics(BOOT, prefix)
     con = connect(lake)
     tel_raw = con.execute(f"SELECT count(*) FROM read_parquet('{lake}/silver/telemetry/**/*.parquet', hive_partitioning=1)").fetchone()[0]
     tel = con.execute("SELECT count(*) FROM telemetry").fetchone()[0]
@@ -145,6 +149,7 @@ def crash(prefix_events=10):
     Consumer(lake).consume(src, batch_lines=500)
     recover_s = time.perf_counter() - t0
     src.close()
+    delete_topics(BOOT, prefix)
     con = connect(lake)
     raw = con.execute(f"SELECT count(*) FROM read_parquet('{lake}/silver/telemetry/**/*.parquet', hive_partitioning=1)").fetchone()[0]
     return {"exit_code": rc, "lines_committed_before_crash": before,

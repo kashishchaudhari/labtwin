@@ -42,11 +42,11 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: lakehouse/requirements.txt
-      - run: pip install -r lakehouse/requirements.txt
-      - run: pytest lakehouse/tests -v
+      - run: pip install -r lakehouse/requirements.txt -r api/requirements.txt
+      - run: pytest lakehouse/tests api/tests -v
 
   broker:
-    name: Streaming through a real broker (Redpanda)
+    name: Broker, services and API (Redpanda)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -60,9 +60,9 @@ jobs:
           python-version: '3.12'
           cache: pip
           cache-dependency-path: lakehouse/requirements.txt
-      - run: pip install -r lakehouse/requirements.txt
+      - run: pip install -r lakehouse/requirements.txt -r api/requirements.txt
       - run: docker compose up -d --wait
-      - run: pytest lakehouse/tests/test_broker.py -v -s
+      - run: pytest lakehouse/tests/test_broker.py api/tests/test_stack.py -v -s
         env:
           KAFKA_BOOTSTRAP: localhost:19092
       - if: failure()
