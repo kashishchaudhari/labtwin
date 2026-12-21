@@ -1,6 +1,6 @@
 // Minimal in-process event bus with Kafka-style envelopes (topic, key, offset,
-// event time, ingest time). The pipeline only talks to this interface, so a real
-// broker (Kafka, Redpanda, MQTT) can replace it without touching the processors.
+// event time, ingest time). The browser demo uses it as is; scripts/stream_to_broker.mjs
+// subscribes to it and forwards every envelope to a real Kafka-compatible broker.
 
 export class EventBus {
   constructor() {

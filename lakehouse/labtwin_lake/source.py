@@ -15,9 +15,13 @@ from pathlib import Path
 
 
 class LogSource:
+    initial_position = 0
+
     def __init__(self, path: str | Path):
         self.path = Path(path)
         self.compressed = self.path.suffix == ".gz"
+        self.identity = str(self.path)
+        self.last_meta: list[int] = []
 
     def batches(self, position: int, max_lines: int) -> Iterator[tuple[list[str], int]]:
         """Yield (lines, position_after_these_lines) until the source has nothing more."""

@@ -6,7 +6,7 @@ import sqlite3
 
 import pytest
 
-from conftest import SAMPLE_DB, SAMPLE_LOG
+from conftest import SAMPLE_DB, SAMPLE_LOG, assert_gold_matches
 from labtwin_lake.consumer import Consumer
 from labtwin_lake.query import build_gold, connect
 
@@ -139,25 +139,7 @@ def test_follow_mode_waits_for_a_half_written_line(tmp_path):
 
 def test_gold_matches_the_provenance_database_exactly(tmp_path):
     lake, _ = build(tmp_path, sample_lines())
-    build_gold(lake)
-    gold = {r[0]: r[1:] for r in connect(lake).execute(
-        "SELECT run_id, status, conv_gc, etcl_ratio, ir_sha256, gc_sha256, peaks_sha256, telemetry_readings FROM run_summary").fetchall()}
-    db = sqlite3.connect(SAMPLE_DB)
-    rows = db.execute("""
-        SELECT r.id, r.status, m.conv_gc, m.etcl_ratio,
-               (SELECT hash FROM run_artifacts WHERE run_id = r.id AND kind = 'ir_spectrum'),
-               (SELECT hash FROM run_artifacts WHERE run_id = r.id AND kind = 'gc_chromatogram'),
-               (SELECT hash FROM run_artifacts WHERE run_id = r.id AND kind = 'gc_peak_table'),
-               (SELECT count(*) FROM telemetry WHERE run_id = r.id)
-        FROM runs r JOIN measurements m ON m.run_id = r.id""").fetchall()
-    assert len(rows) == len(gold) == 12
-    for run_id, status, conv, etcl, ir, gc, pk, n in rows:
-        g = gold[run_id]
-        assert g[0] == status
-        assert g[1] == pytest.approx(conv, abs=1e-12)
-        assert g[2] == pytest.approx(etcl, abs=1e-12)
-        assert (g[3], g[4], g[5]) == (ir, gc, pk)  # lineage survives the trip into the lake
-        assert g[6] == n
+    assert_gold_matches(lake, SAMPLE_DB)
 
 
 def test_gold_lineage_is_complete_and_checks_line_up(tmp_path):

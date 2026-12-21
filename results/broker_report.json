@@ -1,0 +1,77 @@
+{
+  "broker": "Redpanda v24.2.18 (docker-compose.yml), single node",
+  "machine": "2 vCPU, Linux, broker and clients on the same host",
+  "live_realtime": {
+    "decisions": 40,
+    "pace_ms_per_rig_minute": 40,
+    "events": 14075,
+    "producer_seconds": 53.51,
+    "micro_batches": 40,
+    "median_batch_lines": 313,
+    "latency_ms": {
+      "produced_to_broker": {
+        "p50": 6.0,
+        "p95": 10.0,
+        "p99": 10.0
+      },
+      "broker_to_lake": {
+        "p50": 117.9,
+        "p95": 159.6,
+        "p99": 159.6
+      },
+      "produced_to_lake": {
+        "p50": 127.1,
+        "p95": 169.6,
+        "p99": 169.6,
+        "max": 375.8
+      }
+    },
+    "wall_seconds": 58.3
+  },
+  "live_burst": {
+    "decisions": 40,
+    "pace_ms_per_rig_minute": 0,
+    "events": 14075,
+    "producer_seconds": 52.14,
+    "micro_batches": 41,
+    "median_batch_lines": 313,
+    "latency_ms": {
+      "produced_to_broker": {
+        "p50": 520.0,
+        "p95": 2414.0,
+        "p99": 2569.0
+      },
+      "broker_to_lake": {
+        "p50": 108.3,
+        "p95": 139.2,
+        "p99": 155.7
+      },
+      "produced_to_lake": {
+        "p50": 620.7,
+        "p95": 2513.1,
+        "p99": 2700.9,
+        "max": 2700.9
+      }
+    },
+    "wall_seconds": 57.4
+  },
+  "throughput": {
+    "events": 1027885,
+    "produce_seconds": 4.9,
+    "produce_events_per_s": 211015,
+    "consume_seconds": 14.0,
+    "consume_events_per_s": 73303,
+    "consumed_all": true,
+    "telemetry_rows": 1005210,
+    "telemetry_duplicates": 0,
+    "balanced": true
+  },
+  "crash": {
+    "exit_code": 17,
+    "lines_committed_before_crash": 1500,
+    "lines_reread_after_restart": 500,
+    "telemetry_rows": 3672,
+    "telemetry_raw_rows": 3672,
+    "restart_to_caught_up_seconds": 0.84
+  }
+}

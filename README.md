@@ -18,9 +18,10 @@ instrument files behind each result.
 - **Four pluggable optimizers**, benchmarked head to head: physics twin, Gaussian-process Bayesian optimization, a hybrid of the two, and random search
 - **Standard formats:** IR spectra as JCAMP-DX, campaigns as Open Reaction Database-style JSON, the whole run history as a SQLite file
 - **Lakehouse:** every event lands in a bronze/silver/gold Parquet lake through a checkpointed, crash-safe consumer; DuckDB queries it; 1M events ingest in about 14 s on 2 vCPUs
+- **Real message broker:** the same pipeline streams to Redpanda (Kafka API) through an idempotent producer; the lake consumer resumes from its own checkpoint after a crash with nothing lost or duplicated, and each event lands in the lake about 0.17 s (p95) after it is emitted
 - **Shared data contracts:** one JSON contract per source drives both the browser quality gate and the Python consumer
 - **Real data:** 1.17M readings from the PRONTO multiphase flow benchmark run through the same pipeline; it quarantines real sensor glitches, reports schema drift, and an operating-point-aware monitor separates faults from setpoint changes
-- **CI:** every push runs the 23 JavaScript checks, the build and 13 Python tests (two on real PRONTO rows) before deploying
+- **CI:** every push runs the 23 JavaScript checks, the build, 13 Python tests (two on real PRONTO rows) and 5 tests against a live Redpanda broker before deploying
 - **3D rig** modeled in Blender, rendered with three.js; static site on GitHub Pages, no backend or API keys
 
 The case study is in [EXPERIMENT.md](EXPERIMENT.md): HCl-catalyzed esterification
@@ -42,6 +43,12 @@ pip install -r lakehouse/requirements.txt
 pytest lakehouse/tests                                                   # 13 tests: exactly-once, replay, lineage, real PRONTO rows
 python -m labtwin_lake consume results/events.jsonl.gz --lake /tmp/lake   # run from lakehouse/
 python -m labtwin_lake gold --lake /tmp/lake
+
+npm run broker:up                                    # Redpanda via Docker (docker-compose.yml)
+npm run stream -- --pace 40                          # campaign -> broker topics, paced like a real rig
+python -m labtwin_lake consume-kafka --lake /tmp/lake_k --follow   # run from lakehouse/
+KAFKA_BOOTSTRAP=localhost:19092 pytest lakehouse/tests/test_broker.py
+npm run broker:down
 ```
 
 ## Data pipeline
@@ -56,9 +63,10 @@ python -m labtwin_lake gold --lake /tmp/lake
 ```
 
 Each run streams its sensor readings through an event bus with Kafka-style
-envelopes (topic, key, offset, event time, ingest time). The bus is in-process
-here, so the demo runs as a static site; processors only see the bus interface,
-so a real broker can replace it.
+envelopes (topic, key, offset, event time, ingest time). In the browser demo the
+bus is in-process, so the site stays static with no server to run. Outside the
+browser, `scripts/stream_to_broker.mjs` publishes the same events to a real
+Kafka-compatible broker (see [Streaming through a real broker](#streaming-through-a-real-broker)).
 
 ### Provenance schema
 
@@ -135,7 +143,7 @@ events for the demo campaign). A Python consumer turns that log into a queryable
 
 - **Contracts, not ad hoc checks.** `contracts/events.schema.json` (JSON Schema) defines every topic's envelope and payload; `contracts/channels.json` holds sensor ranges. The browser quality gate imports the same channel file, so the two can't drift apart.
 - **Effectively-once.** Delivery is at-least-once; batch files are named by batch number and the checkpoint is replaced atomically after the files are written, so a crash replays a batch onto the same filenames. DuckDB views de-duplicate on natural keys (topic, key, offset) for replays from a fresh lake. Tested by killing the consumer mid-batch and restarting.
-- **Streaming mode.** `--follow` tails a growing `.jsonl` file by byte offset, holding back a half-written last line until it is complete.
+- **Streaming mode.** `--follow` tails a growing `.jsonl` file by byte offset, holding back a half-written last line until it is complete. `consume-kafka` reads the same events from broker topics instead; everything downstream is identical.
 - **Every record accounted for.** Per topic, `in = silver + quarantined`, checked in tests and recorded in the checkpoint.
 - **Gold matches the source of truth.** A test rebuilds the gold run summary and compares it, column by column and hash by hash, to the SQLite provenance store written by the browser pipeline.
 
@@ -151,6 +159,33 @@ events for the demo campaign). A Python consumer turns that log into a queryable
 | One day of telemetry (partition pruning) | 9 ms |
 
 Full table: `results/scale_report.md`.
+
+## Streaming through a real broker
+
+```
+ LabPipeline ──▶ idempotent producer ──▶ Redpanda (Kafka API) ──▶ lake consumer ──▶ bronze / silver / quarantine ──▶ gold
+ (Node)          (kafkajs, acks=all)      8 topics; telemetry      (confluent-kafka,     checkpoint = partition offsets,
+                                          in 3 partitions by run    micro-batches)        written after the files
+```
+
+- **Topic layout is a contract** (`contracts/topics.json`): one topic per event type, message key = run or decision id, value = the same JSON envelope as one line of the event log, broker append time stamped on every message. Telemetry is partitioned by run, so each run's readings stay in order; a test checks it.
+- **The lake owns its offsets.** The consumer assigns partitions at the offsets stored in the lake's checkpoint, which is replaced atomically after a batch's files are written. Offsets are mirrored to the consumer group only so lag shows up in standard tools. That is what makes a crash safe: the uncommitted batch is re-read and rewritten onto the same file names.
+- **Micro-batches close on size or time** (2,000 events or 0.2 s), so a slow trickle of telemetry doesn't sit waiting for a full batch.
+- **Real-time mode.** The simulator computes a run in milliseconds; `--pace 40` releases each event when its rig time comes round (40 ms per rig minute), the way a physical rig would emit it.
+
+Results (`lakehouse/bench_broker.py`, Redpanda in Docker, 2 vCPUs shared by broker, producer and consumer; full report in [results/broker_report.md](results/broker_report.md)):
+
+| | Result |
+|---|---|
+| Emitted → queryable in the lake, paced like a rig (14,075 events) | p50 127 ms, p95 170 ms |
+| Broker → lake, simulator at full speed | p50 108 ms, p95 139 ms |
+| Replay the 1,027,885-event log into the broker | 4.9 s (about 211,000 events/s) |
+| Consume it into the lake | 14.0 s (about 73,000 events/s), accounting balanced, 0 duplicates |
+| Crash after writing a batch, before committing it | restart caught up in 0.8 s; 3,672 / 3,672 telemetry rows, none lost, none duplicated in the raw files |
+
+Tests against the broker (`lakehouse/tests/test_broker.py`, run in CI with Redpanda in Docker): the campaign read from the broker matches the SQLite provenance store exactly; per-run ordering across partitions; crash and restart; a fresh lake replays to identical gold; and a latency limit of 1 s at p95 while a paced campaign runs.
+
+Caveat: one broker node on one machine. There is no replication, no network between producer, broker and consumer, and no authentication; a production setup would add all three.
 
 ## Real data: PRONTO (`lakehouse/pronto_study.py`)
 
@@ -262,9 +297,10 @@ src/data/          SQLite schema, provenance store (sql.js), SHA-256 hashing,
 src/main.js        UI: 3D rig, charts, results table, lineage viewer, fault injection
 blender/           build_rig.py builds the rig from src/rig_layout.json -> public/rig.glb
 scripts/           verify, pipeline, baseline, benchmark_optimizers, run_campaign, generate_events
-contracts/         event schema (JSON Schema), LabTwin and PRONTO channel contracts
-lakehouse/         Python consumer (bronze/silver/gold Parquet), DuckDB views, PRONTO reader
-                   and monitors, scale benchmark, tests
+contracts/         event schema (JSON Schema), broker topic layout, LabTwin and PRONTO channel contracts
+lakehouse/         Python consumer (bronze/silver/gold Parquet) from a log file or Kafka, DuckDB
+                   views, PRONTO reader and monitors, scale and broker benchmarks, tests
+docker-compose.yml Redpanda broker for the streaming path
 ```
 
 **Swapping in real hardware:** write a `HardwarePlant` with the same
@@ -274,7 +310,7 @@ gate, provenance store, twin and UI stay as they are.
 
 ## Roadmap
 
-- A real message broker (Kafka or MQTT) in place of the in-process bus and the log file, with end-to-end latency measured across the network
+- A multi-node broker across machines, with replication, TLS and network latency measured
 - Operating-point-aware monitoring with dynamics (lagged inputs) and per-fault diagnosis on PRONTO, using the alarm logs too
 - A small API with per-user campaigns, so remote users can submit goals and fetch results
 - Calibration and hold-out validation against published esterification kinetics
@@ -282,7 +318,7 @@ gate, provenance store, twin and UI stay as they are.
 
 ## Deploy
 
-**GitHub Pages (live):** `.github/workflows/ci.yml` runs the JavaScript checks, the build and the Python tests on every push and pull request; on `main` it deploys only if all of them pass.
+**GitHub Pages (live):** `.github/workflows/ci.yml` runs the JavaScript checks, the build, the Python tests and the broker tests (Redpanda started with Docker Compose) on every push and pull request; on `main` it deploys only if all of them pass.
 **Vercel:** import the repo; `vercel.json` sets the Vite build and `dist` output.
 
 Rebuild the 3D model after changing `src/rig_layout.json`:

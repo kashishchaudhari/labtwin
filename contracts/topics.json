@@ -1,0 +1,14 @@
+{
+  "doc": "Broker topic layout for the LabTwin event stream. Message key = envelope key (decision or run id), value = the envelope as JSON, identical to one line of the event log. Telemetry is spread over partitions by run, which keeps every run's readings in order.",
+  "timestamp_type": "LogAppendTime",
+  "topics": {
+    "lab.decision": { "partitions": 1 },
+    "lab.command": { "partitions": 1 },
+    "rig.telemetry": { "partitions": 3 },
+    "rig.steady": { "partitions": 1 },
+    "rig.instrument": { "partitions": 1 },
+    "lab.quality": { "partitions": 1 },
+    "lab.measurement": { "partitions": 1 },
+    "lab.run": { "partitions": 1 }
+  }
+}

@@ -1,4 +1,4 @@
-"""Command line: python -m labtwin_lake {consume,gold,stats} ..."""
+"""Command line: python -m labtwin_lake {consume,consume-kafka,gold,stats} ..."""
 from __future__ import annotations
 
 import argparse
@@ -17,16 +17,33 @@ def main() -> None:
     c.add_argument("--batch", type=int, default=200_000)
     c.add_argument("--follow", action="store_true", help="keep polling a growing .jsonl file")
     c.add_argument("--idle-exit", type=float, default=5.0)
+    k = sub.add_parser("consume-kafka", help="broker topics -> bronze/silver/quarantine")
+    k.add_argument("--bootstrap", default="localhost:19092")
+    k.add_argument("--group", default="labtwin-lake")
+    k.add_argument("--prefix", default="")
+    k.add_argument("--lake", required=True)
+    k.add_argument("--batch", type=int, default=5_000)
+    k.add_argument("--follow", action="store_true", help="keep consuming as new events arrive")
+    k.add_argument("--idle-exit", type=float, default=30.0)
+    k.add_argument("--max-wait", type=float, default=0.2, help="close a micro-batch after this many seconds")
     g = sub.add_parser("gold", help="build gold tables from silver")
     g.add_argument("--lake", required=True)
     s = sub.add_parser("stats", help="row counts and checkpoint")
     s.add_argument("--lake", required=True)
     a = ap.parse_args()
 
+    def show(st):
+        print(f"batch {st.batch}: {st.lines} lines, {dict(st.by_table)}, {st.quarantined} quarantined, {st.seconds:.2f}s")
+
     if a.cmd == "consume":
-        def show(st):
-            print(f"batch {st.batch}: {st.lines} lines, {dict(st.by_table)}, {st.quarantined} quarantined, {st.seconds:.2f}s")
         Consumer(a.lake).consume(a.log, batch_lines=a.batch, follow=a.follow, idle_exit_s=a.idle_exit, on_batch=show)
+    elif a.cmd == "consume-kafka":
+        from .kafka_source import KafkaSource
+        src = KafkaSource(a.bootstrap, group=a.group, prefix=a.prefix, max_wait_s=a.max_wait)
+        try:
+            Consumer(a.lake).consume(src, batch_lines=a.batch, follow=a.follow, idle_exit_s=a.idle_exit, on_batch=show)
+        finally:
+            src.close()
     elif a.cmd == "gold":
         print(build_gold(a.lake))
     else:

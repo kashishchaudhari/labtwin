@@ -73,6 +73,9 @@ class BatchStats:
     quarantined: int = 0
     seconds: float = 0.0
     max_lag_ms: float | None = None  # commit time minus newest produced_at_ms
+    committed_at: float | None = None  # wall clock (s) when the checkpoint landed
+    broker_ts: list = field(default_factory=list)    # broker append time (ms) per line, Kafka only
+    produced_ms: list = field(default_factory=list)  # producer's produced_at_ms per line
 
 
 class Consumer:
@@ -83,13 +86,13 @@ class Consumer:
         self.ranges = {k: (c["min"], c["max"]) for k, c in channels(contract).items()}
 
     # ---------- checkpoint ----------
-    def load_state(self, source: Path) -> dict:
+    def load_state(self, source, initial=0) -> dict:
         if self.state_path.exists():
             st = json.loads(self.state_path.read_text())
             if st["source"] != str(source):
                 raise ValueError(f"lake was built from {st['source']}, not {source}")
             return st
-        return {"source": str(source), "position": 0, "batches": 0, "lines": 0, "accounting": {}}
+        return {"source": str(source), "position": initial, "batches": 0, "lines": 0, "accounting": {}}
 
     def commit(self, state: dict) -> None:
         _atomic_write_bytes(self.state_path, json.dumps(state, indent=2).encode())
@@ -201,10 +204,12 @@ class Consumer:
         return stats, dict(accounting)
 
     # ---------- run ----------
-    def consume(self, source: str | Path, batch_lines: int = 200_000, max_batches: int | None = None,
+    def consume(self, source, batch_lines: int = 200_000, max_batches: int | None = None,
                 follow: bool = False, poll_s: float = 0.2, idle_exit_s: float = 2.0, on_batch=None) -> list[BatchStats]:
-        src = LogSource(Path(source).resolve())
-        state = self.load_state(src.path)
+        """source: a path to an event log, or any object with .batches/.identity (e.g. KafkaSource)."""
+        src = source if hasattr(source, "batches") else LogSource(Path(source).resolve())
+        state = self.load_state(src.identity, src.initial_position)
+        crash_at = int(os.environ.get("LABTWIN_CRASH_BEFORE_COMMIT", "0"))  # fault-injection hook for tests
         done: list[BatchStats] = []
         idle_since = time.time()
         while True:
@@ -212,10 +217,15 @@ class Consumer:
             for lines, new_pos in src.batches(state["position"], batch_lines):
                 batch_no = state["batches"] + 1
                 stats, acc = self.process(batch_no, lines)
+                if batch_no == crash_at:
+                    os._exit(17)  # simulate a crash after the batch files are written, before the checkpoint
                 for k, v in acc.items():
                     state["accounting"][k] = state["accounting"].get(k, 0) + v
                 state.update(position=new_pos, batches=batch_no, lines=state["lines"] + len(lines))
                 self.commit(state)  # last step: the batch now counts as done
+                stats.committed_at = time.time()
+                stats.broker_ts = list(getattr(src, "last_meta", []) or [])
+                stats.produced_ms = produced_at(lines) if on_batch else []
                 done.append(stats)
                 progressed = True
                 if on_batch:
@@ -229,6 +239,16 @@ class Consumer:
             elif time.time() - idle_since > idle_exit_s:
                 return done
             time.sleep(poll_s)
+
+
+def produced_at(lines: list[str]) -> list:
+    out = []
+    for raw in lines:
+        try:
+            out.append(json.loads(raw).get("produced_at_ms"))
+        except (ValueError, AttributeError):
+            out.append(None)
+    return out
 
 
 def flatten(topic: str, p: dict) -> dict:
