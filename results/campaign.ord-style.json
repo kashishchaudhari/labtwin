@@ -1,0 +1,916 @@
+{
+  "schema": "labtwin/ord-style/v1",
+  "note": "Layout follows Open Reaction Database concepts (inputs, conditions, outcomes, provenance); not schema-validated ORD.",
+  "campaign": {
+    "id": "lt-7-cb67afc3",
+    "created_at": "2026-12-21T20:53:36.886Z",
+    "seed": 7,
+    "target": 0.6,
+    "tolerance": 0.015,
+    "max_etcl_ratio": 0.005,
+    "model_version": "esterification-pfr/0.3",
+    "app_version": "0.3.0"
+  },
+  "reactions": [
+    {
+      "reaction_id": "lt-7-cb67afc3-d001-a1",
+      "identifiers": [
+        {
+          "type": "NAME",
+          "value": "Fischer esterification of acetic acid with ethanol (HCl catalyst)"
+        }
+      ],
+      "inputs": {
+        "stream_A": {
+          "component": "Glacial acetic acid",
+          "concentration_M": 17.4,
+          "flow_mL_min": 0.32859844117511416
+        },
+        "stream_B": {
+          "component": "Absolute ethanol",
+          "concentration_M": 17.1,
+          "flow_mL_min": 0.579919752801734
+        },
+        "stream_C": {
+          "component": "1.25 M HCl in ethanol",
+          "hcl_concentration_M": 1.25,
+          "flow_mL_min": 0.09148180602315177
+        }
+      },
+      "conditions": {
+        "temperature_setpoint_C": 60,
+        "reactor": {
+          "type": "PFA coil (plug flow)",
+          "volume_mL": 10
+        },
+        "pressure_control": {
+          "type": "back-pressure regulator",
+          "setpoint_psi": 100
+        },
+        "flow": true,
+        "T": 60,
+        "cat": 2,
+        "ratio": 2,
+        "tau": 10
+      },
+      "outcomes": [
+        {
+          "analyses": {
+            "gc_fid": {
+              "conversion": 0.3578981653930185,
+              "etcl_per_etoac": 0.0002539950734855868
+            },
+            "inline_ftir": {
+              "conversion": 0.3585498029670981
+            }
+          },
+          "products": [
+            {
+              "compound": "ethyl acetate",
+              "production_mmol_h": 124.41670504796863
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "status": "accepted",
+        "attempt": 1,
+        "decision": {
+          "seq": 1,
+          "optimizer": "twin-trust-region/0.2",
+          "reason": "Starting point (standard first run)",
+          "predicted_conversion": 0.4817464756240235
+        },
+        "calibration_id": "b2abf67324e79f24017958b0a132bd5da7abb7db634f4401665c3bee899bdf64",
+        "raw_data_sha256": [
+          "74ea7020a120d76d14b1137355bbded868b54613b91839ed3820d433ca0bc923",
+          "e8de16563c62ac30a933decfb29334682192543b4e3f39657546d70d88c66913",
+          "50cb72b43626f809cb769b7c081030255ab9d711cbedf385db3a8359648c9fe8"
+        ],
+        "injected_fault": "bubble"
+      }
+    },
+    {
+      "reaction_id": "lt-7-cb67afc3-d002-a1",
+      "identifiers": [
+        {
+          "type": "NAME",
+          "value": "Fischer esterification of acetic acid with ethanol (HCl catalyst)"
+        }
+      ],
+      "inputs": {
+        "stream_A": {
+          "component": "Glacial acetic acid",
+          "concentration_M": 17.4,
+          "flow_mL_min": 0.2567645290884481
+        },
+        "stream_B": {
+          "component": "Absolute ethanol",
+          "concentration_M": 17.1,
+          "flow_mL_min": 0.5158080460813949
+        },
+        "stream_C": {
+          "component": "1.25 M HCl in ethanol",
+          "hcl_concentration_M": 1.25,
+          "flow_mL_min": 0.060760758163490365
+        }
+      },
+      "conditions": {
+        "temperature_setpoint_C": 78,
+        "reactor": {
+          "type": "PFA coil (plug flow)",
+          "volume_mL": 10
+        },
+        "pressure_control": {
+          "type": "back-pressure regulator",
+          "setpoint_psi": 100
+        },
+        "flow": true,
+        "T": 78,
+        "cat": 1.7,
+        "ratio": 2.2,
+        "tau": 12
+      },
+      "outcomes": [],
+      "provenance": {
+        "status": "quarantined",
+        "attempt": 1,
+        "decision": {
+          "seq": 2,
+          "optimizer": "twin-trust-region/0.2",
+          "reason": "Twin predicts on-target and in spec; highest throughput inside the trust region",
+          "predicted_conversion": 0.607050831304645
+        },
+        "calibration_id": "b2abf67324e79f24017958b0a132bd5da7abb7db634f4401665c3bee899bdf64",
+        "raw_data_sha256": [
+          "d2a6fb1dc2585324ae37b6ceeab8e0032bc924db890011b498dff6ab24f63586",
+          "e653cb09695cc60d9b43bd3a54f466e03cc949a4ad2a3b148be8f49150d887fe",
+          "de0f6f5aa2fac085821747feeed446c11129870e6f6cc1ceb72048dc100be19f"
+        ],
+        "injected_fault": "gcNoIS"
+      }
+    },
+    {
+      "reaction_id": "lt-7-cb67afc3-d002-a2",
+      "identifiers": [
+        {
+          "type": "NAME",
+          "value": "Fischer esterification of acetic acid with ethanol (HCl catalyst)"
+        }
+      ],
+      "inputs": {
+        "stream_A": {
+          "component": "Glacial acetic acid",
+          "concentration_M": 17.4,
+          "flow_mL_min": 0.2567645290884481
+        },
+        "stream_B": {
+          "component": "Absolute ethanol",
+          "concentration_M": 17.1,
+          "flow_mL_min": 0.5158080460813949
+        },
+        "stream_C": {
+          "component": "1.25 M HCl in ethanol",
+          "hcl_concentration_M": 1.25,
+          "flow_mL_min": 0.060760758163490365
+        }
+      },
+      "conditions": {
+        "temperature_setpoint_C": 78,
+        "reactor": {
+          "type": "PFA coil (plug flow)",
+          "volume_mL": 10
+        },
+        "pressure_control": {
+          "type": "back-pressure regulator",
+          "setpoint_psi": 100
+        },
+        "flow": true,
+        "T": 78,
+        "cat": 1.7,
+        "ratio": 2.2,
+        "tau": 12
+      },
+      "outcomes": [
+        {
+          "analyses": {
+            "gc_fid": {
+              "conversion": 0.6419296677450615,
+              "etcl_per_etoac": 0.000867555526048875
+            },
+            "inline_ftir": {
+              "conversion": 0.6327845157386411
+            }
+          },
+          "products": [
+            {
+              "compound": "ethyl acetate",
+              "production_mmol_h": 172.418823941558
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "status": "accepted",
+        "attempt": 2,
+        "decision": {
+          "seq": 2,
+          "optimizer": "twin-trust-region/0.2",
+          "reason": "Twin predicts on-target and in spec; highest throughput inside the trust region",
+          "predicted_conversion": 0.607050831304645
+        },
+        "calibration_id": "b2abf67324e79f24017958b0a132bd5da7abb7db634f4401665c3bee899bdf64",
+        "raw_data_sha256": [
+          "631caad397d79bc54fd9d4e660a9885e258ecc3bc597127bf3ac1ff5c2bb2deb",
+          "b410388680a2e0300ec7863079cf74706927becbc34c0d40c561a635acd13cbd",
+          "f3eea88d1b464efb2d6478d8c4ea0bcead844d6814d4523b1f4f804d14dbccf7"
+        ],
+        "injected_fault": null
+      }
+    },
+    {
+      "reaction_id": "lt-7-cb67afc3-d003-a1",
+      "identifiers": [
+        {
+          "type": "NAME",
+          "value": "Fischer esterification of acetic acid with ethanol (HCl catalyst)"
+        }
+      ],
+      "inputs": {
+        "stream_A": {
+          "component": "Glacial acetic acid",
+          "concentration_M": 17.4,
+          "flow_mL_min": 0.9464313229582323
+        },
+        "stream_B": {
+          "component": "Absolute ethanol",
+          "concentration_M": 17.1,
+          "flow_mL_min": 1.1188159845276744
+        },
+        "stream_C": {
+          "component": "1.25 M HCl in ethanol",
+          "hcl_concentration_M": 1.25,
+          "flow_mL_min": 0.43475269251409354
+        }
+      },
+      "conditions": {
+        "temperature_setpoint_C": 84,
+        "reactor": {
+          "type": "PFA coil (plug flow)",
+          "volume_mL": 10
+        },
+        "pressure_control": {
+          "type": "back-pressure regulator",
+          "setpoint_psi": 100
+        },
+        "flow": true,
+        "T": 84,
+        "cat": 3.3,
+        "ratio": 1.6,
+        "tau": 4
+      },
+      "outcomes": [
+        {
+          "analyses": {
+            "gc_fid": {
+              "conversion": 0.5957560366600544,
+              "etcl_per_etoac": 0.0008469062885638031
+            },
+            "inline_ftir": {
+              "conversion": 0.5903193154752483
+            }
+          },
+          "products": [
+            {
+              "compound": "ethyl acetate",
+              "production_mmol_h": 607.0014606598046
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "status": "accepted",
+        "attempt": 1,
+        "decision": {
+          "seq": 3,
+          "optimizer": "twin-trust-region/0.2",
+          "reason": "Twin predicts on-target and in spec; highest throughput inside the trust region",
+          "predicted_conversion": 0.6006824411040217
+        },
+        "calibration_id": "b2abf67324e79f24017958b0a132bd5da7abb7db634f4401665c3bee899bdf64",
+        "raw_data_sha256": [
+          "0bc1137f8540223d0ccb1e235c87fe91ba67a6040123e498776405bd1b35e40c",
+          "0105251b72ca34a47c79c8d5685adcba1458661e6b4bf4aa4af0deb1345c30d8",
+          "d470b1dafd61e55919e27682bc3b9db7820bf524556afa2ce340ab663f9adfa6"
+        ],
+        "injected_fault": "bubble"
+      }
+    },
+    {
+      "reaction_id": "lt-7-cb67afc3-d004-a1",
+      "identifiers": [
+        {
+          "type": "NAME",
+          "value": "Fischer esterification of acetic acid with ethanol (HCl catalyst)"
+        }
+      ],
+      "inputs": {
+        "stream_A": {
+          "component": "Glacial acetic acid",
+          "concentration_M": 17.4,
+          "flow_mL_min": 0.7300354515461382
+        },
+        "stream_B": {
+          "component": "Absolute ethanol",
+          "concentration_M": 17.1,
+          "flow_mL_min": 1.0260743048013277
+        },
+        "stream_C": {
+          "component": "1.25 M HCl in ethanol",
+          "hcl_concentration_M": 1.25,
+          "flow_mL_min": 0.24389024365253387
+        }
+      },
+      "conditions": {
+        "temperature_setpoint_C": 86,
+        "reactor": {
+          "type": "PFA coil (plug flow)",
+          "volume_mL": 10
+        },
+        "pressure_control": {
+          "type": "back-pressure regulator",
+          "setpoint_psi": 100
+        },
+        "flow": true,
+        "T": 86,
+        "cat": 2.4,
+        "ratio": 1.7,
+        "tau": 5
+      },
+      "outcomes": [
+        {
+          "analyses": {
+            "gc_fid": {
+              "conversion": 0.5855843250089763,
+              "etcl_per_etoac": 0.0009693174678402244
+            },
+            "inline_ftir": {
+              "conversion": 0.5935351987887669
+            }
+          },
+          "products": [
+            {
+              "compound": "ethyl acetate",
+              "production_mmol_h": 455.9057641028067
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "status": "accepted",
+        "attempt": 1,
+        "decision": {
+          "seq": 4,
+          "optimizer": "twin-trust-region/0.2",
+          "reason": "Twin predicts on-target and in spec; highest throughput inside the trust region",
+          "predicted_conversion": 0.6016977621041368
+        },
+        "calibration_id": "b2abf67324e79f24017958b0a132bd5da7abb7db634f4401665c3bee899bdf64",
+        "raw_data_sha256": [
+          "9bfdcbc892b1f121e3375d48bb156b8d60fd25409cd8f0502adc24771dfa9f6d",
+          "6f81087ecf6c3e752550687be262bf1cf6c946f922b4d59473dfd38d4de84bab",
+          "a8b17a5996f3fd6cc276426a0359120b86bc70be694f3a19f5dd73ec1f85186c"
+        ],
+        "injected_fault": null
+      }
+    },
+    {
+      "reaction_id": "lt-7-cb67afc3-d005-a1",
+      "identifiers": [
+        {
+          "type": "NAME",
+          "value": "Fischer esterification of acetic acid with ethanol (HCl catalyst)"
+        }
+      ],
+      "inputs": {
+        "stream_A": {
+          "component": "Glacial acetic acid",
+          "concentration_M": 17.4,
+          "flow_mL_min": 1.5904514873232647
+        },
+        "stream_B": {
+          "component": "Absolute ethanol",
+          "concentration_M": 17.1,
+          "flow_mL_min": 3.033184072716558
+        },
+        "stream_C": {
+          "component": "1.25 M HCl in ethanol",
+          "hcl_concentration_M": 1.25,
+          "flow_mL_min": 0.3763644399601774
+        }
+      },
+      "conditions": {
+        "temperature_setpoint_C": 116,
+        "reactor": {
+          "type": "PFA coil (plug flow)",
+          "volume_mL": 10
+        },
+        "pressure_control": {
+          "type": "back-pressure regulator",
+          "setpoint_psi": 100
+        },
+        "flow": true,
+        "T": 116,
+        "cat": 1.7,
+        "ratio": 2.1,
+        "tau": 2
+      },
+      "outcomes": [
+        {
+          "analyses": {
+            "gc_fid": {
+              "conversion": 0.6088228719115346,
+              "etcl_per_etoac": 0.0034482375151679034
+            },
+            "inline_ftir": {
+              "conversion": 0.6069443524096025
+            }
+          },
+          "products": [
+            {
+              "compound": "ethyl acetate",
+              "production_mmol_h": 1007.6545033601446
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "status": "accepted",
+        "attempt": 1,
+        "decision": {
+          "seq": 5,
+          "optimizer": "twin-trust-region/0.2",
+          "reason": "Twin predicts on-target and in spec; highest throughput inside the trust region",
+          "predicted_conversion": 0.6071443894711162
+        },
+        "calibration_id": "b2abf67324e79f24017958b0a132bd5da7abb7db634f4401665c3bee899bdf64",
+        "raw_data_sha256": [
+          "5712f481b678ee2d27e152b36020f8d055999f643bc6e8dc3846bd2a2faf9519",
+          "3e86c584a9374566af413a560fa08dd10f348f85f771ba17eab71bc513dafee3",
+          "8da62e7364a95250f5c900faba551c05f59770dae1a12415d25f5cc50a5da097"
+        ],
+        "injected_fault": null
+      }
+    },
+    {
+      "reaction_id": "lt-7-cb67afc3-d006-a1",
+      "identifiers": [
+        {
+          "type": "NAME",
+          "value": "Fischer esterification of acetic acid with ethanol (HCl catalyst)"
+        }
+      ],
+      "inputs": {
+        "stream_A": {
+          "component": "Glacial acetic acid",
+          "concentration_M": 17.4,
+          "flow_mL_min": 1.173102126566606
+        },
+        "stream_B": {
+          "component": "Absolute ethanol",
+          "concentration_M": 17.1,
+          "flow_mL_min": 0.8533400069809869
+        },
+        "stream_C": {
+          "component": "1.25 M HCl in ethanol",
+          "hcl_concentration_M": 1.25,
+          "flow_mL_min": 0.4735578664524074
+        }
+      },
+      "conditions": {
+        "temperature_setpoint_C": 92,
+        "reactor": {
+          "type": "PFA coil (plug flow)",
+          "volume_mL": 10
+        },
+        "pressure_control": {
+          "type": "back-pressure regulator",
+          "setpoint_psi": 100
+        },
+        "flow": true,
+        "T": 92,
+        "cat": 2.9,
+        "ratio": 1.1,
+        "tau": 4
+      },
+      "outcomes": [],
+      "provenance": {
+        "status": "quarantined",
+        "attempt": 1,
+        "decision": {
+          "seq": 6,
+          "optimizer": "twin-trust-region/0.2",
+          "reason": "Twin predicts on-target and in spec; highest throughput inside the trust region",
+          "predicted_conversion": 0.6001138541120687
+        },
+        "calibration_id": "b2abf67324e79f24017958b0a132bd5da7abb7db634f4401665c3bee899bdf64",
+        "raw_data_sha256": [
+          "da3e9ca72816bcc576beda7345592edc7920558e30b0d1c9ce9085089bdf541a",
+          "9a88ad9a9d3c75d30e0aef644fa6bfff1783314cbb0b14db3f861071b448b812",
+          "8d37a335e16af54b2f4f0e4137d6e7f31c335a30b61283c4db3b004755f8c512"
+        ],
+        "injected_fault": "pumpStall"
+      }
+    },
+    {
+      "reaction_id": "lt-7-cb67afc3-d006-a2",
+      "identifiers": [
+        {
+          "type": "NAME",
+          "value": "Fischer esterification of acetic acid with ethanol (HCl catalyst)"
+        }
+      ],
+      "inputs": {
+        "stream_A": {
+          "component": "Glacial acetic acid",
+          "concentration_M": 17.4,
+          "flow_mL_min": 1.173102126566606
+        },
+        "stream_B": {
+          "component": "Absolute ethanol",
+          "concentration_M": 17.1,
+          "flow_mL_min": 0.8533400069809869
+        },
+        "stream_C": {
+          "component": "1.25 M HCl in ethanol",
+          "hcl_concentration_M": 1.25,
+          "flow_mL_min": 0.4735578664524074
+        }
+      },
+      "conditions": {
+        "temperature_setpoint_C": 92,
+        "reactor": {
+          "type": "PFA coil (plug flow)",
+          "volume_mL": 10
+        },
+        "pressure_control": {
+          "type": "back-pressure regulator",
+          "setpoint_psi": 100
+        },
+        "flow": true,
+        "T": 92,
+        "cat": 2.9,
+        "ratio": 1.1,
+        "tau": 4
+      },
+      "outcomes": [
+        {
+          "analyses": {
+            "gc_fid": {
+              "conversion": 0.5920496296829969,
+              "etcl_per_etoac": 0.0010574080895230289
+            },
+            "inline_ftir": {
+              "conversion": 0.593513634779212
+            }
+          },
+          "products": [
+            {
+              "compound": "ethyl acetate",
+              "production_mmol_h": 718.2332937656013
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "status": "accepted",
+        "attempt": 2,
+        "decision": {
+          "seq": 6,
+          "optimizer": "twin-trust-region/0.2",
+          "reason": "Twin predicts on-target and in spec; highest throughput inside the trust region",
+          "predicted_conversion": 0.6001138541120687
+        },
+        "calibration_id": "b2abf67324e79f24017958b0a132bd5da7abb7db634f4401665c3bee899bdf64",
+        "raw_data_sha256": [
+          "e195bb036d52bc2dfcfccb142b124b7a159f27ec575647bb18485d0729068784",
+          "8d5bbf28ccdf982b68fea9c9368b06d60b59b26d049f384f3cad7399cba90c7c",
+          "92e68c21c6f06430dbb48f9c3a8657903cc4301a800e841f153c10d2293e59b7"
+        ],
+        "injected_fault": null
+      }
+    },
+    {
+      "reaction_id": "lt-7-cb67afc3-d007-a1",
+      "identifiers": [
+        {
+          "type": "NAME",
+          "value": "Fischer esterification of acetic acid with ethanol (HCl catalyst)"
+        }
+      ],
+      "inputs": {
+        "stream_A": {
+          "component": "Glacial acetic acid",
+          "concentration_M": 17.4,
+          "flow_mL_min": 1.8801952764216914
+        },
+        "stream_B": {
+          "component": "Absolute ethanol",
+          "concentration_M": 17.1,
+          "flow_mL_min": 1.5963583586225094
+        },
+        "stream_C": {
+          "component": "1.25 M HCl in ethanol",
+          "hcl_concentration_M": 1.25,
+          "flow_mL_min": 0.5234463649557989
+        }
+      },
+      "conditions": {
+        "temperature_setpoint_C": 111,
+        "reactor": {
+          "type": "PFA coil (plug flow)",
+          "volume_mL": 10
+        },
+        "pressure_control": {
+          "type": "back-pressure regulator",
+          "setpoint_psi": 100
+        },
+        "flow": true,
+        "T": 111,
+        "cat": 2,
+        "ratio": 1.1,
+        "tau": 2.5
+      },
+      "outcomes": [
+        {
+          "analyses": {
+            "gc_fid": {
+              "conversion": 0.5844200656112996,
+              "etcl_per_etoac": 0.002193245160497181
+            },
+            "inline_ftir": {
+              "conversion": 0.5921273260321637
+            }
+          },
+          "products": [
+            {
+              "compound": "ethyl acetate",
+              "production_mmol_h": 1158.7220622138823
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "status": "accepted",
+        "attempt": 1,
+        "decision": {
+          "seq": 7,
+          "optimizer": "twin-trust-region/0.2",
+          "reason": "Twin predicts on-target and in spec; highest throughput inside the trust region",
+          "predicted_conversion": 0.597441443229634
+        },
+        "calibration_id": "b2abf67324e79f24017958b0a132bd5da7abb7db634f4401665c3bee899bdf64",
+        "raw_data_sha256": [
+          "0c3be9d4821293d4e33c7bb53dc94fbb5f6f06b2e01a461cb21f1194a620542c",
+          "ca041fa2d673447170c1809cd50bff881c72fa17fd3176cfb1a5d491d5df4dda",
+          "5a55df355ab82f59e568ced5600090ee02997a88f32047a82a27320eebeebd8d"
+        ],
+        "injected_fault": null
+      }
+    },
+    {
+      "reaction_id": "lt-7-cb67afc3-d008-a1",
+      "identifiers": [
+        {
+          "type": "NAME",
+          "value": "Fischer esterification of acetic acid with ethanol (HCl catalyst)"
+        }
+      ],
+      "inputs": {
+        "stream_A": {
+          "component": "Glacial acetic acid",
+          "concentration_M": 17.4,
+          "flow_mL_min": 1.4955825215206455
+        },
+        "stream_B": {
+          "component": "Absolute ethanol",
+          "concentration_M": 17.1,
+          "flow_mL_min": 1.4421991465209076
+        },
+        "stream_C": {
+          "component": "1.25 M HCl in ethanol",
+          "hcl_concentration_M": 1.25,
+          "flow_mL_min": 0.3955516652917802
+        }
+      },
+      "conditions": {
+        "temperature_setpoint_C": 107,
+        "reactor": {
+          "type": "PFA coil (plug flow)",
+          "volume_mL": 10
+        },
+        "pressure_control": {
+          "type": "back-pressure regulator",
+          "setpoint_psi": 100
+        },
+        "flow": true,
+        "T": 107,
+        "cat": 1.9,
+        "ratio": 1.2,
+        "tau": 3
+      },
+      "outcomes": [
+        {
+          "analyses": {
+            "gc_fid": {
+              "conversion": 0.5968351029130065,
+              "etcl_per_etoac": 0.0018597105460613978
+            },
+            "inline_ftir": {
+              "conversion": 0.5981859124009975
+            }
+          },
+          "products": [
+            {
+              "compound": "ethyl acetate",
+              "production_mmol_h": 938.055462295932
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "status": "accepted",
+        "attempt": 1,
+        "decision": {
+          "seq": 8,
+          "optimizer": "twin-trust-region/0.2",
+          "reason": "Twin predicts on-target and in spec; highest throughput inside the trust region",
+          "predicted_conversion": 0.6032142040360886
+        },
+        "calibration_id": "b2abf67324e79f24017958b0a132bd5da7abb7db634f4401665c3bee899bdf64",
+        "raw_data_sha256": [
+          "084f592648e98155a0510a27f6f2529a009f6b9c8e63080726176051b333b45e",
+          "60b43423ea8161affe22e4e978f06cce55ec4d17707368774d64b54306bec6a4",
+          "3ca2383c77f3a7c2a08359c44c37d7dbde4dfac784bab660d2a3e8ee133a77b0"
+        ],
+        "injected_fault": null
+      }
+    },
+    {
+      "reaction_id": "lt-7-cb67afc3-d009-a1",
+      "identifiers": [
+        {
+          "type": "NAME",
+          "value": "Fischer esterification of acetic acid with ethanol (HCl catalyst)"
+        }
+      ],
+      "inputs": {
+        "stream_A": {
+          "component": "Glacial acetic acid",
+          "concentration_M": 17.4,
+          "flow_mL_min": 1.002829739215006
+        },
+        "stream_B": {
+          "component": "Absolute ethanol",
+          "concentration_M": 17.1,
+          "flow_mL_min": 1.2540593492233172
+        },
+        "stream_C": {
+          "component": "1.25 M HCl in ethanol",
+          "hcl_concentration_M": 1.25,
+          "flow_mL_min": 0.600253768704534
+        }
+      },
+      "conditions": {
+        "temperature_setpoint_C": 82,
+        "reactor": {
+          "type": "PFA coil (plug flow)",
+          "volume_mL": 10
+        },
+        "pressure_control": {
+          "type": "back-pressure regulator",
+          "setpoint_psi": 100
+        },
+        "flow": true,
+        "T": 82,
+        "cat": 4.3,
+        "ratio": 1.8,
+        "tau": 3.5
+      },
+      "outcomes": [
+        {
+          "analyses": {
+            "gc_fid": {
+              "conversion": 0.6086029072605931,
+              "etcl_per_etoac": 0.0008580272370591817
+            },
+            "inline_ftir": {
+              "conversion": 0.663366459191077
+            }
+          },
+          "products": [
+            {
+              "compound": "ethyl acetate",
+              "production_mmol_h": 660.9063222541865
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "status": "accepted",
+        "attempt": 1,
+        "decision": {
+          "seq": 9,
+          "optimizer": "twin-trust-region/0.2",
+          "reason": "Twin predicts on-target and in spec; highest throughput inside the trust region",
+          "predicted_conversion": 0.6027364597239775
+        },
+        "calibration_id": "b2abf67324e79f24017958b0a132bd5da7abb7db634f4401665c3bee899bdf64",
+        "raw_data_sha256": [
+          "49f4523aa430231fce396c23ed13582ef25eb058eda9054949c7ab074538dbd7",
+          "f03f7a6808d01cb420a3059e1237fd67181a935b55378ec5bee0eabf38b4cbb2",
+          "b285574132a0c723d615a3e19e1a76b93d251a9c338f9f3c9dc3458188e26451"
+        ],
+        "injected_fault": "irDrift"
+      }
+    },
+    {
+      "reaction_id": "lt-7-cb67afc3-d010-a1",
+      "identifiers": [
+        {
+          "type": "NAME",
+          "value": "Fischer esterification of acetic acid with ethanol (HCl catalyst)"
+        }
+      ],
+      "inputs": {
+        "stream_A": {
+          "component": "Glacial acetic acid",
+          "concentration_M": 17.4,
+          "flow_mL_min": 1.4906730938213957
+        },
+        "stream_B": {
+          "component": "Absolute ethanol",
+          "concentration_M": 17.1,
+          "flow_mL_min": 2.8038211443348144
+        },
+        "stream_C": {
+          "component": "1.25 M HCl in ethanol",
+          "hcl_concentration_M": 1.25,
+          "flow_mL_min": 0.7055057618437902
+        }
+      },
+      "conditions": {
+        "temperature_setpoint_C": 99,
+        "reactor": {
+          "type": "PFA coil (plug flow)",
+          "volume_mL": 10
+        },
+        "pressure_control": {
+          "type": "back-pressure regulator",
+          "setpoint_psi": 100
+        },
+        "flow": true,
+        "T": 99,
+        "cat": 3.4,
+        "ratio": 2.3,
+        "tau": 2
+      },
+      "outcomes": [
+        {
+          "analyses": {
+            "gc_fid": {
+              "conversion": 0.6048217472891627,
+              "etcl_per_etoac": 0.0019781517195885407
+            },
+            "inline_ftir": {
+              "conversion": 0.6071538861278991
+            }
+          },
+          "products": [
+            {
+              "compound": "ethyl acetate",
+              "production_mmol_h": 933.8625911623958
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "status": "accepted",
+        "attempt": 1,
+        "decision": {
+          "seq": 10,
+          "optimizer": "twin-trust-region/0.2",
+          "reason": "Twin predicts on-target and in spec; highest throughput inside the trust region",
+          "predicted_conversion": 0.6008572635704159
+        },
+        "calibration_id": "b2abf67324e79f24017958b0a132bd5da7abb7db634f4401665c3bee899bdf64",
+        "raw_data_sha256": [
+          "246baa29c1a9ab7ca46a66650e6e9419065997c2c946a3a6dee4974d756d06b9",
+          "35b3e6d50ff1e88a60d19f713d51ff6ba67be1817840fddac13c23673c065755",
+          "63f39519d8936a621b731b0f59a15647f35aeab2e9ed6bc0b3ce57691b9aa757"
+        ],
+        "injected_fault": "bubble"
+      }
+    }
+  ]
+}

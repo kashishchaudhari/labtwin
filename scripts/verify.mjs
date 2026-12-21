@@ -6,6 +6,11 @@ import { SimulatedPlant, HIDDEN_TRUTH } from '../src/twin/plant.js';
 import { Twin } from '../src/twin/twin.js';
 import { mulberry32 } from '../src/twin/rng.js';
 import { BOUNDS } from '../src/twin/chemistry.js';
+import initSqlJs from 'sql.js';
+import { ProvenanceStore } from '../src/data/store.js';
+import { LabPipeline } from '../src/pipeline/pipeline.js';
+import { DEFAULT_SPEC } from '../src/twin/planner.js';
+import { FAULTS } from '../src/twin/plant.js';
 
 let fails = 0;
 const check = (name, ok, detail) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  ${detail}`); if (!ok) fails++; };
@@ -75,5 +80,69 @@ const rand = () => ({ T: 30 + rng() * 90, tau: 2 + rng() * 28, ratio: 1 + rng() 
   const d = twin.describe();
   console.log(`      fitted kf ${d.kf_ref.toFixed(4)} (hidden ${HIDDEN_TRUTH.kf_ref}), Ea ${d.Ea_f_kJ.toFixed(1)} (hidden ${HIDDEN_TRUTH.Ea_f / 1000}), heater ${d.heaterOffset.toFixed(1)} (hidden -2.0)`);
 }
+
+// ---------- data pipeline and provenance ----------
+const SQL = await initSqlJs();
+const newPipeline = async (seed, opts = {}) => {
+  const store = new ProvenanceStore(SQL);
+  const p = await new LabPipeline({ plant: new SimulatedPlant(seed), twin: new Twin(), store, rng: mulberry32(11), spec: DEFAULT_SPEC, seed, ...opts }).init();
+  return { p, store };
+};
+
+// 7. Quality gate: no false alarms on clean runs, every injected fault caught
+{
+  const { p } = await newPipeline(31, { learn: false });
+  const frng = mulberry32(77);
+  const cond = () => ({ T: Math.round(30 + frng() * 90), tau: 2 + Math.round(frng() * 56) / 2, ratio: +(1 + frng() * 4).toFixed(1), cat: +(0.5 + frng() * 4.5).toFixed(1) });
+  let falseFails = 0, falseWarns = 0;
+  for (let i = 0; i < 50; i++) {
+    const [a] = await p.step({ cond: cond() });
+    falseFails += a.status === 'quarantined';
+    falseWarns += a.checks.some((c) => !c.passed);
+  }
+  check('Quality gate on 50 clean runs', falseFails === 0 && falseWarns === 0, `${falseFails} wrongly quarantined, ${falseWarns} wrongly flagged`);
+  const expect = { pumpStall: 'quarantined', gcNoIS: 'quarantined', irDrift: 'flagged', bubble: 'flagged' };
+  for (const f of Object.keys(FAULTS)) {
+    let caught = 0;
+    const N = 20;
+    for (let i = 0; i < N; i++) {
+      const [a] = await p.step({ cond: cond(), faults: { [f]: true } });
+      const ok = expect[f] === 'quarantined' ? a.status === 'quarantined' : a.checks.some((c) => !c.passed);
+      caught += ok;
+    }
+    check(`Fault detected: ${f} (${expect[f]})`, caught === N, `${caught}/${N} runs`);
+  }
+}
+// 8. Provenance: every measurement traces to decision, command, calibration and raw files; hashes verify
+{
+  const { p, store } = await newPipeline(7);
+  // force both kinds of outcome: a quarantined run (missing internal standard), a stalled pump, a flagged run
+  const plan = [{}, { gcNoIS: true }, {}, { pumpStall: true }, { bubble: true }, {}];
+  for (const faults of plan) await p.step({ faults });
+  const runs = store.all('SELECT id FROM runs');
+  const complete = runs.filter((r) => {
+    const L = store.lineage(r.id);
+    return L && L.optimizer && L.q_a_ml_min != null && L.calibration && L.artifacts.length === 3 && L.checks.length >= 9 && L.conv_gc != null && L.telemetry_points > 0;
+  }).length;
+  check('Lineage complete for every run', complete === runs.length, `${complete}/${runs.length} runs trace decision → command → calibration → raw files → measurement → checks`);
+  const h = await store.verifyArtifactHashes();
+  check('Raw file hashes verify', h.mismatched === 0 && h.checked > 0, `${h.checked} files re-hashed, ${h.mismatched} mismatches`);
+  const leaked = store.all("SELECT r.id FROM runs r WHERE r.status = 'quarantined'").length;
+  check('Quarantined data never trains the twin', p.twin.history.length === store.stats().accepted, `twin trained on ${p.twin.history.length} runs = ${store.stats().accepted} accepted (${leaked} quarantined excluded)`);
+  const bytes = store.export();
+  const reopened = new ProvenanceStore(SQL, bytes);
+  check('Database survives export and reload', reopened.stats().runs === runs.length, `${(bytes.length / 1024).toFixed(0)} kB SQLite file, ${reopened.stats().runs} runs after reload`);
+}
+// 9. Replay: same seeds produce byte-identical raw files
+{
+  const hashes = async () => {
+    const { p, store } = await newPipeline(13);
+    for (let i = 0; i < 4; i++) await p.step();
+    return store.all('SELECT run_id, kind, hash FROM run_artifacts ORDER BY run_id, kind').map((r) => r.hash).join(',');
+  };
+  const a = await hashes(), b = await hashes();
+  check('Replay is deterministic', a === b && a.length > 0, `${a.split(',').length} raw files identical across two independent replays`);
+}
+
 console.log(fails ? `\n${fails} check(s) failed` : '\nAll checks passed');
 process.exit(fails ? 1 : 0);

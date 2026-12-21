@@ -60,8 +60,11 @@ export function irQuant(spectrum) {
   const m = basis.length;
   const XtX = Array.from({ length: m }, (_, i) => Array.from({ length: m }, (_, j) => basis[i].reduce((s, v, k) => s + v * basis[j][k], 0)));
   const Xty = basis.map((b) => b.reduce((s, v, k) => s + v * spectrum[k], 0));
-  const [A, E, W] = solve(XtX, Xty);
-  return { A, E, W, X: E / (A + E) };
+  const coef = solve(XtX, Xty);
+  const [A, E, W] = coef;
+  const resid = spectrum.map((y, k) => y - basis.reduce((s, b, j) => s + coef[j] * b[k], 0));
+  const residualRms = Math.sqrt(resid.reduce((s, r) => s + r * r, 0) / resid.length);
+  return { A, E, W, X: E / (A + E), residualRms };
 }
 
 // ---------- at-line GC-FID ----------
@@ -79,13 +82,14 @@ export const GC = {
   axis: Array.from({ length: 601 }, (_, i) => i * 0.01), // 0-6 min
 };
 
-export function gcAcquire(c, rng, rsd = 0.015) {
+export function gcAcquire(c, rng, rsd = 0.015, { isFactor = 1 } = {}) {
   const conc = { Cl: c.Cl, B: c.B, E: c.E, A: c.A };
   const areas = {};
   for (const [k, pk] of Object.entries(GC.peaks)) {
     const cc = k === 'IS' ? GC.is_conc : conc[k] / GC.dilution;
     areas[k] = Math.max(0, pk.rf * cc * 1e4 * (1 + rsd * rng.normal()));
   }
+  areas.IS *= isFactor; // isFactor < 1 simulates an internal standard that was not dosed
   const s = 0.022;
   const trace = GC.axis.map((t) => {
     let y = 0.4 * rng.normal() + 2;
@@ -98,6 +102,9 @@ export function gcAcquire(c, rng, rsd = 0.015) {
   });
   return { areas, trace };
 }
+
+// Expected internal-standard peak area for a correctly prepared sample
+export const GC_IS_EXPECTED_AREA = GC.peaks.IS.rf * GC.is_conc * 1e4;
 
 export function gcQuant(areas) {
   const c = {};

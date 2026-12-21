@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Flow Esterification Digital Twin</title>
-    <meta name="claude:search" content="Interactive digital twin of a flow chemistry rig with three syringe-style pumps, a heated coil reactor, inline FTIR and GC. Set reaction conditions or let the twin pick the next experiment; it simulates the run in a 3D scene, shows spectra and chromatograms, and recalibrates its kinetic model to hit a target conversion. Dark lab-dashboard layout, similar to a self-driving lab control panel." />
+    <title>LabTwin: Flow Esterification Digital Twin</title>
+    <meta name="claude:search" content="Interactive digital twin of a flow chemistry rig with three M6 pumps, a heated coil reactor, inline FTIR and GC. Set reaction conditions or let the twin pick the next experiment; it simulates the run in a 3D scene, shows spectra and chromatograms, and recalibrates its kinetic model to hit a target conversion. Every run is traced in a SQLite provenance store with a quality gate that quarantines bad data. Dark lab-dashboard layout, similar to a self-driving lab control panel." />
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
     <header>
       <div>
-        <h1>Flow esterification digital twin</h1>
+        <h1>LabTwin <span class="h1sub">flow esterification digital twin</span></h1>
         <p class="sub">AcOH + EtOH &rarr; EtOAc + H<sub>2</sub>O, HCl catalyst &middot; 3&times; M6 pumps &rarr; 10 mL heated coil &rarr; inline FTIR &rarr; at-line GC-FID</p>
       </div>
       <div class="pills">
@@ -50,6 +50,15 @@
           <button id="runAll" class="primary">Run full campaign</button>
           <button id="reset" class="ghost">Reset</button>
         </div>
+        <label class="faultpick">Inject a fault on the next run
+          <select id="fault">
+            <option value="">None (clean run)</option>
+            <option value="pumpStall">Pump C stalls (no catalyst)</option>
+            <option value="irDrift">FTIR baseline drift (fouled probe)</option>
+            <option value="bubble">Gas bubble through the IR cell</option>
+            <option value="gcNoIS">GC internal standard not dosed</option>
+          </select>
+        </label>
         <div id="status" class="status">Ready. The first run uses the standard starting point (60 &deg;C, 10 min, 2:1, 2 mol% HCl).</div>
 
         <h2>Twin parameters <span class="hint">re-fit after every run</span></h2>
@@ -70,6 +79,31 @@
           <div class="dl"><button id="copy" class="ghost">Copy CSV</button><button id="csv" class="ghost">Download CSV</button><button id="json" class="ghost">Download JSON</button></div>
         </div>
         <div class="tablewrap"><table id="table"></table></div>
+        <p class="tablehint">Click a row to trace it in the data pipeline below.</p>
+      </section>
+
+      <section class="card pipeline">
+        <div class="results-head">
+          <h2>Data pipeline &amp; provenance</h2>
+          <div class="summary" id="pipeSummary"></div>
+          <div class="dl">
+            <button id="dlDb" class="ghost">SQLite database</button>
+            <button id="dlJdx" class="ghost">IR spectrum (JCAMP-DX)</button>
+            <button id="dlOrd" class="ghost">Campaign (ORD-style JSON)</button>
+          </div>
+        </div>
+        <div class="pipegrid">
+          <div>
+            <h3 class="sub3">Lineage of selected run</h3>
+            <ol class="lineage" id="lineage"></ol>
+          </div>
+          <div>
+            <h3 class="sub3">Quality gate</h3>
+            <table class="checks" id="checks"></table>
+            <h3 class="sub3">Pipeline latency (median per run)</h3>
+            <table class="checks" id="latency"></table>
+          </div>
+        </div>
       </section>
     </main>
     <script type="module" src="./src/main.js"></script>

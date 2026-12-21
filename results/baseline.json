@@ -1,0 +1,38 @@
+{
+  "mass_balance_pct": {
+    "runs": 500,
+    "mean": 1.3116,
+    "sd": 2.0723,
+    "min": -4.1,
+    "max": 7.7,
+    "limit": 10,
+    "sigmas_to_limit": 4.2
+  },
+  "worst_flow_dev_pct": {
+    "runs": 500,
+    "mean": 3.0082,
+    "sd": 0.4014,
+    "min": 1.9,
+    "max": 4.1,
+    "limit": 5,
+    "sigmas_to_limit": 5
+  },
+  "ir_gc_gap_pts": {
+    "runs": 500,
+    "mean": 0.3296,
+    "sd": 0.2618,
+    "min": 0,
+    "max": 1.4,
+    "limit": 3,
+    "sigmas_to_limit": 10.2
+  },
+  "ir_fit_residual_au": {
+    "runs": 500,
+    "mean": 0.0015,
+    "sd": 0.0001,
+    "min": 0.0012,
+    "max": 0.0018,
+    "limit": 0.0035,
+    "sigmas_to_limit": 21.8
+  }
+}

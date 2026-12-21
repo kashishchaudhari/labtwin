@@ -103,3 +103,31 @@ tr.best td { background: rgba(51, 140, 237, 0.08); }
   .controls { grid-row: auto; }
   .charts { grid-template-columns: 1fr; }
 }
+
+.faultpick { margin-top: 12px; }
+select { background: var(--surface-2); color: var(--text-primary); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; font: inherit; font-size: 13px; }
+.tablehint { margin: 8px 0 0; font-size: 11px; color: var(--text-secondary); }
+#table tr[data-run] { cursor: pointer; }
+#table tr.sel td { box-shadow: inset 0 1px 0 #338ced, inset 0 -1px 0 #338ced; }
+tr.quar td { color: #8a8a8a; }
+.badge.quar { background: rgba(226, 63, 63, 0.16); color: #f08a8a; }
+.badge.warn { background: rgba(210, 142, 5, 0.18); color: #e6b04d; }
+.fault { display: inline-block; font-size: 10.5px; color: #e6b04d; margin-left: 4px; }
+.pipeline { grid-column: 1 / -1; padding: 12px 14px; min-width: 0; }
+.pipegrid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; margin-top: 10px; }
+.sub3 { padding: 0; margin: 6px 0 8px; font-size: 12px; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.lineage { list-style: none; margin: 0; padding: 0; font-size: 12.5px; }
+.lineage li { position: relative; padding: 0 0 12px 18px; border-left: 2px solid var(--line); margin-left: 5px; }
+.lineage li:last-child { border-left-color: transparent; }
+.lineage li::before { content: ''; position: absolute; left: -6px; top: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--surface-1); border: 2px solid #338ced; }
+.lineage b { color: var(--text-primary); }
+.lineage .k { color: var(--text-secondary); }
+.lineage code, .checks code { font-size: 11px; color: #9cc4ec; overflow-wrap: anywhere; }
+.checks { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 14px; }
+.checks td { padding: 5px 6px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.checks td:first-child { white-space: nowrap; }
+.checks td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ico { display: inline-block; width: 16px; font-weight: 700; }
+.ico.pass { color: #55c46a; } .ico.warn { color: #e6b04d; } .ico.fail { color: #f08a8a; }
+@media (max-width: 1100px) { .pipegrid { grid-template-columns: minmax(0, 1fr); } }
+.h1sub { font-weight: 400; color: var(--text-secondary); font-size: 15px; margin-left: 6px; }
