@@ -14,6 +14,7 @@ instrument files behind each result.
 - **Provenance:** decision → command → calibration state → telemetry → SHA-256-addressed raw files → measurement → quality checks, in SQLite
 - **Quality gate:** 10 checks per run; failures are quarantined and retried, warnings are flagged, and the twin only learns from accepted data
 - **Fault injection:** pump stall, IR probe drift, gas bubbles and a missed internal standard, each caught in 20 of 20 tests
+- **Four pluggable optimizers**, benchmarked head to head: physics twin, Gaussian-process Bayesian optimization, a hybrid of the two, and random search
 - **Standard formats:** IR spectra as JCAMP-DX, campaigns as Open Reaction Database-style JSON, the whole run history as a SQLite file
 - **3D rig** modeled in Blender, rendered with three.js; static site on GitHub Pages, no backend or API keys
 
@@ -25,9 +26,10 @@ driven to a 60% conversion target under an impurity limit.
 ```bash
 npm install
 npm run dev          # http://localhost:5173
-npm run verify       # 16 correctness checks: physics, instruments, quality gate, provenance, replay
+npm run verify       # 23 correctness checks: physics, instruments, quality gate, provenance, replay, GP, optimizers
 npm run pipeline     # headless campaign with random faults -> results/labtwin.sqlite + exports
 npm run baseline     # 500 clean runs used to set the quality-gate thresholds
+npm run benchmark    # 4 optimizers x 20 identical plants, 8- and 16-run budgets
 npm run campaign     # 20 seeded campaigns vs an 81-run factorial screen
 npm run build        # static site in dist/
 ```
@@ -107,6 +109,44 @@ GC still reports a plausible-looking 62.9% conversion. Only the internal-standar
 and mass-balance checks reveal that the absolute concentrations are off by
 about 34 times, so the run is quarantined instead of silently corrupting the model.
 
+## Optimizers (`npm run benchmark`)
+
+Every optimizer implements the same interface (`propose({ twin, spec, rng })`), is
+picked from a dropdown in the app, and is recorded with its version on every
+decision in the provenance store.
+
+| Optimizer | How it chooses the next run |
+|---|---|
+| Physics twin | fits the kinetic model to the data, then searches near tested conditions (trust region) |
+| Gaussian-process BO | no chemistry at all: two GPs (conversion, log impurity) with Matérn 5/2 kernels, then constrained acquisition: P(on target) × P(impurity ok) × throughput gain over the best in-spec run |
+| Hybrid | the same BO, but each GP models the physics twin's errors instead of the raw response |
+| Random search | random feasible conditions; the baseline everything should beat |
+
+Each optimizer ran on the same 20 hidden plants (same seeds and noise), starting
+from the same first run:
+
+| Optimizer | Reached spec by run 8 | Median runs to first in-spec | Median best output, 8 runs | Median best, 16 runs | Worst best, 16 runs |
+|---|---|---|---|---|---|
+| Hybrid (twin + GP) | 20/20 | 2 | 1,076 mmol/h | **1,270 mmol/h** | **1,042 mmol/h** |
+| Physics twin | 20/20 | 2 | 1,019 mmol/h | 1,166 mmol/h | 904 mmol/h |
+| Gaussian-process BO | 10/20 | 8.5 | 23 mmol/h | 786 mmol/h | 46 mmol/h |
+| Random search | 3/20 | >8 | 0 | 25 mmol/h | 0 |
+
+What this shows:
+
+- **Physics knowledge matters most when runs are scarce.** With no chemistry
+  built in, pure GP-BO needs about 8 runs just to find the narrow 60 ± 1.5%
+  band, while both physics-based optimizers land there on run 2.
+- **The hybrid edges ahead of the plain twin**: higher median output at both
+  budgets and a better worst case. Seed by seed it wins on 13 of 20 plants at 8
+  runs and 14 of 20 at 16. With 20 seeds that is not yet a statistically clear
+  win (sign test p ≈ 0.12), so treat it as promising rather than proven.
+- **Caveat:** the simulated plant shares the twin's model structure, which
+  flatters the physics-based optimizers. On real chemistry with effects the
+  model lacks, the GP's ability to learn those errors should matter more.
+
+Per-run data: `results/optimizer_benchmark_runs.csv`; summary: `results/optimizer_benchmark.json`.
+
 ## How we know it works (`npm run verify`)
 
 | Check | Result |
@@ -125,6 +165,10 @@ about 34 times, so the run is quarantined instead of silently corrupting the mod
 | Quarantined data never trains the twin | 6 trained = 6 accepted |
 | SQLite file survives export and reload | yes |
 | Replay with the same seeds gives byte-identical raw files | 12/12 |
+| Normal CDF against tabulated values | error 3e-7 |
+| GP on an unseen 4-D test function | hold-out RMSE 0.024 (range ~1.5) |
+| GP 95% uncertainty bands | 99% of hold-out points inside (slightly conservative) |
+| All four optimizers propose feasible, never-repeated conditions | 4/4 |
 
 These prove the software and data layer are internally correct. They do not
 prove the chemistry matches a real lab: kinetic parameters are literature-range
@@ -149,11 +193,13 @@ all of it twin recalibration and planning (`results/pipeline_report.md`).
 src/twin/          chemistry (kinetics, plug-flow reactor), instruments (M6, FTIR, GC),
                    SimulatedPlant (hidden truth, faults, telemetry), Twin, planner
 src/pipeline/      event bus, stream processor + quality gate, LabPipeline orchestrator
+src/optimizers/    Gaussian process (Matérn 5/2, ARD, marginal-likelihood fit) and the
+                   four optimizers: twin, GP-BO, hybrid, random
 src/data/          SQLite schema, provenance store (sql.js), SHA-256 hashing,
                    JCAMP-DX / CSV / ORD-style exporters
 src/main.js        UI: 3D rig, charts, results table, lineage viewer, fault injection
 blender/           build_rig.py builds the rig from src/rig_layout.json -> public/rig.glb
-scripts/           verify, pipeline, baseline, run_campaign
+scripts/           verify, pipeline, baseline, benchmark_optimizers, run_campaign
 ```
 
 **Swapping in real hardware:** write a `HardwarePlant` with the same
@@ -163,10 +209,10 @@ gate, provenance store, twin and UI stay as they are.
 
 ## Roadmap
 
-- Gaussian-process Bayesian optimization behind the planner interface, benchmarked against the current planner on the same plant
 - A real message broker (Kafka or MQTT) in place of the in-process bus, with end-to-end latency measured across the network
 - A small API with per-user campaigns, so remote users can submit goals and fetch results
 - Calibration and hold-out validation against published esterification kinetics
+- More benchmark seeds, and plants whose chemistry differs from the twin's model, to test whether the hybrid's edge holds
 
 ## Deploy
 

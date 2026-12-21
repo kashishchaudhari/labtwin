@@ -1,0 +1,79 @@
+{
+  "seeds": 20,
+  "budget": 16,
+  "spec": {
+    "target": 0.6,
+    "tol": 0.015,
+    "maxEtCl": 0.005
+  },
+  "results": {
+    "twin": {
+      "label": "Physics twin (trust region)",
+      "id": "twin-trust-region/0.2",
+      "budget_8": {
+        "campaigns_reaching_spec": 20,
+        "median_runs_to_first_in_spec": 2,
+        "median_best_in_spec_mmol_h": 1019,
+        "worst_best_in_spec_mmol_h": 620
+      },
+      "budget_16": {
+        "campaigns_reaching_spec": 20,
+        "median_runs_to_first_in_spec": 2,
+        "median_best_in_spec_mmol_h": 1166,
+        "worst_best_in_spec_mmol_h": 904
+      },
+      "seconds": 224.3
+    },
+    "gp": {
+      "label": "Gaussian-process Bayesian optimization",
+      "id": "gp-constrained-bo/0.1",
+      "budget_8": {
+        "campaigns_reaching_spec": 10,
+        "median_runs_to_first_in_spec": 8.5,
+        "median_best_in_spec_mmol_h": 23,
+        "worst_best_in_spec_mmol_h": 0
+      },
+      "budget_16": {
+        "campaigns_reaching_spec": 20,
+        "median_runs_to_first_in_spec": 8.5,
+        "median_best_in_spec_mmol_h": 786,
+        "worst_best_in_spec_mmol_h": 46
+      },
+      "seconds": 8.1
+    },
+    "hybrid": {
+      "label": "Hybrid: physics twin + GP on its errors",
+      "id": "twin-residual-bo/0.1",
+      "budget_8": {
+        "campaigns_reaching_spec": 20,
+        "median_runs_to_first_in_spec": 2,
+        "median_best_in_spec_mmol_h": 1076,
+        "worst_best_in_spec_mmol_h": 587
+      },
+      "budget_16": {
+        "campaigns_reaching_spec": 20,
+        "median_runs_to_first_in_spec": 2,
+        "median_best_in_spec_mmol_h": 1270,
+        "worst_best_in_spec_mmol_h": 1042
+      },
+      "seconds": 172.4
+    },
+    "random": {
+      "label": "Random search (baseline)",
+      "id": "random-search/1.0",
+      "budget_8": {
+        "campaigns_reaching_spec": 3,
+        "median_runs_to_first_in_spec": 9,
+        "median_best_in_spec_mmol_h": 0,
+        "worst_best_in_spec_mmol_h": 0
+      },
+      "budget_16": {
+        "campaigns_reaching_spec": 10,
+        "median_runs_to_first_in_spec": 15.5,
+        "median_best_in_spec_mmol_h": 25,
+        "worst_best_in_spec_mmol_h": 0
+      },
+      "seconds": 0.2
+    }
+  }
+}

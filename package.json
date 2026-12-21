@@ -11,7 +11,8 @@
     "rig": "blender --background --python blender/build_rig.py -- public/rig.glb",
     "verify": "node scripts/verify.mjs",
     "pipeline": "node scripts/pipeline.mjs",
-    "baseline": "node scripts/baseline.mjs"
+    "baseline": "node scripts/baseline.mjs",
+    "benchmark": "node scripts/benchmark_optimizers.mjs"
   },
   "dependencies": {
     "sql.js": "^1.11.0",

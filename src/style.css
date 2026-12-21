@@ -131,3 +131,6 @@ tr.quar td { color: #8a8a8a; }
 .ico.pass { color: #55c46a; } .ico.warn { color: #e6b04d; } .ico.fail { color: #f08a8a; }
 @media (max-width: 1100px) { .pipegrid { grid-template-columns: minmax(0, 1fr); } }
 .h1sub { font-weight: 400; color: var(--text-secondary); font-size: 15px; margin-left: 6px; }
+
+.span2 { grid-column: 1 / -1; }
+.span2 select { width: 100%; }

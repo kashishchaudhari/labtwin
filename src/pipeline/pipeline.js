@@ -10,11 +10,11 @@ import { irToJcamp, gcTraceToCsv, gcPeakTable } from '../data/exports.js';
 import { sha256, stableJson } from '../data/hash.js';
 import { flowsFromConditions, REACTOR } from '../twin/chemistry.js';
 import { IR_BANDS, GC } from '../twin/instruments.js';
-import { propose, meetsSpec, START } from '../twin/planner.js';
+import { meetsSpec, START } from '../twin/planner.js';
+import { OPTIMIZERS } from '../optimizers/index.js';
 
 export const MODEL_VERSION = 'esterification-pfr/0.3';
 export const APP_VERSION = '0.3.0';
-export const OPTIMIZER = 'twin-trust-region/0.2';
 
 // Instrument and pump setup recorded with every run (content-addressed in the store)
 export const CALIBRATION = {
@@ -58,8 +58,9 @@ class RunStream {
 }
 
 export class LabPipeline {
-  constructor({ plant, twin, store, rng, spec, seed, learn = true }) {
+  constructor({ plant, twin, store, rng, spec, seed, learn = true, optimizer = OPTIMIZERS.twin }) {
     Object.assign(this, { plant, twin, store, rng, spec, seed, learn });
+    this._optimizer = optimizer;
     this.bus = new EventBus();
     this.decisionSeq = 0;
     this.attemptSeq = 0;
@@ -73,11 +74,23 @@ export class LabPipeline {
     return this;
   }
 
+  get optimizer() {
+    return this._optimizer;
+  }
+  set optimizer(o) {
+    if (o !== this._optimizer) this.nextPlan = null; // a plan from the old optimizer no longer applies
+    this._optimizer = o;
+  }
+
+  propose() {
+    return this._optimizer.propose({ twin: this.twin, spec: this.spec, rng: this.rng });
+  }
+
   plan(cond) {
     if (cond) return { cond, reason: 'Manual conditions' };
     if (this.nextPlan) return this.nextPlan;
     if (!this.twin.history.length) return { cond: { ...START }, reason: 'Starting point (standard first run)' };
-    return propose(this.twin, this.spec, this.rng);
+    return this.propose();
   }
 
   /** One decision, run on the rig, retried once if its data fails quality checks. */
@@ -88,8 +101,9 @@ export class LabPipeline {
     const decisionId = `${this.campaignId}-d${String(seq).padStart(3, '0')}`;
     const predBefore = this.twin.predict(plan.cond);
     this.store.recordDecision({
-      id: decisionId, campaignId: this.campaignId, seq, optimizer: cond ? 'manual' : OPTIMIZER,
-      reason: plan.reason, cond: plan.cond, twinParams: this.twin.describe(), pred: predBefore,
+      id: decisionId, campaignId: this.campaignId, seq, optimizer: cond ? 'manual' : this._optimizer.id,
+      reason: plan.reason, cond: plan.cond, pred: predBefore,
+      twinParams: { ...this.twin.describe(), ...(plan.diagnostics ? { optimizer_diagnostics: plan.diagnostics } : {}) },
     });
     const flows = flowsFromConditions(plan.cond);
     const commandId = `${decisionId}-cmd`;
@@ -139,7 +153,7 @@ export class LabPipeline {
         this.twin.calibrate();
         t.learn = now() - t0;
         t0 = now();
-        if (!cond) this.nextPlan = propose(this.twin, this.spec, this.rng);
+        if (!cond) this.nextPlan = this.propose();
         t.decide = now() - t0;
         this.bus.publish(TOPICS.measurement, runId, res.rigMinutes, measured);
       }
@@ -149,7 +163,7 @@ export class LabPipeline {
 
       attempts.push({
         n: ++this.attemptSeq, runId, decisionSeq: seq, attempt, fault, status: q.status, checks: q.checks, timings: t,
-        cond: plan.cond, reason: plan.reason, flows, predBefore, predAfter: this.twin.predict(plan.cond),
+        cond: plan.cond, reason: plan.reason, optimizer: cond ? 'manual' : this._optimizer.id, flows, predBefore, predAfter: this.twin.predict(plan.cond),
         measured, inSpec: q.status === 'accepted' && meetsSpec(gq, this.spec), raw: { ...res, t_ss: stream.steadyAt ?? res.t_ss }, twinParams: this.twin.describe(),
       });
       if (q.status === 'accepted') break;

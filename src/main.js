@@ -10,6 +10,7 @@ import { IR_AXIS, pureBand, GC } from './twin/instruments.js';
 import { ProvenanceStore } from './data/store.js';
 import { LabPipeline } from './pipeline/pipeline.js';
 import { campaignToOrdStyle } from './data/exports.js';
+import { OPTIMIZERS } from './optimizers/index.js';
 
 const $ = (id) => document.getElementById(id);
 const C1 = '#338ced', C2 = '#e76624', C3 = '#00a888';
@@ -30,7 +31,7 @@ async function reset() {
   plant = new SimulatedPlant(SEED);
   twin = new Twin();
   store = new ProvenanceStore(SQL);
-  pipeline = await new LabPipeline({ plant, twin, store, rng: mulberry32(11), spec: spec(), seed: SEED }).init();
+  pipeline = await new LabPipeline({ plant, twin, store, rng: mulberry32(11), spec: spec(), seed: SEED, optimizer: OPTIMIZERS[$('optimizer').value] }).init();
   log = [];
   selected = null;
   view.setState({ running: false, X: 0, T: 25, flows: { qA: 0, qB: 0, qC: 0 } });
@@ -215,11 +216,12 @@ function setBusy(b) {
 
 async function doStep(manual) {
   pipeline.spec = spec();
+  pipeline.optimizer = OPTIMIZERS[$('optimizer').value];
   const c = manual ? cond() : null;
   const fault = $('fault').value;
   const planned = c || (log.length ? null : { T: 60, tau: 10, ratio: 2, cat: 2 });
   if (planned) view.setState({ flows: flowsFromConditions(planned), T: planned.T, running: true });
-  $('status').textContent = `Run ${pipeline.decisionSeq + 1}: ${manual ? 'running your conditions' : 'twin choosing conditions'} → pumps → coil → IR → GC → quality gate…`;
+  $('status').textContent = `Run ${pipeline.decisionSeq + 1}: ${manual ? 'running your conditions' : `${pipeline.optimizer.label} choosing conditions`} → pumps → coil → IR → GC → quality gate…`;
   await sleep(60);
   const attempts = await pipeline.step({ cond: c, faults: fault ? { [fault]: true } : {} });
   $('fault').value = '';

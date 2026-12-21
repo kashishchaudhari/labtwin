@@ -1,16 +1,16 @@
 // One closed-loop step: (plan) -> predict -> run on plant -> measure -> recalibrate twin.
 import { propose, meetsSpec, START } from './planner.js';
 
-export async function step({ plant, twin, spec, rng, cond = null }) {
+export async function step({ plant, twin, spec, rng, cond = null, optimizer = null, calibrate = true }) {
   let plan;
   if (cond) plan = { cond, reason: 'Manual conditions' };
   else if (!twin.history.length) plan = { cond: { ...START }, reason: 'Starting point (standard first run)' };
-  else plan = propose(twin, spec, rng);
+  else plan = optimizer ? optimizer.propose({ twin, spec, rng }) : propose(twin, spec, rng);
 
   const predBefore = twin.predict(plan.cond); // twin's guess BEFORE seeing this run
   const res = await plant.run(plan.cond);
   twin.add(res);
-  twin.calibrate();
+  if (calibrate) twin.calibrate();
   const predAfter = twin.predict(plan.cond);
   const q = res.gc.quant;
   return {

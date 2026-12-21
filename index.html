@@ -32,6 +32,14 @@
           <label>Tolerance (&plusmn; %)<input id="tol" type="number" value="1.5" step="0.5" min="0.5" /></label>
           <label>Max EtCl / EtOAc (%)<input id="maxEtCl" type="number" value="0.5" step="0.1" min="0.1" /></label>
           <label>Run budget<input id="budget" type="number" value="8" step="1" min="2" max="20" /></label>
+          <label class="span2">Optimizer (picks the next run)
+            <select id="optimizer">
+              <option value="twin">Physics twin, trust region</option>
+              <option value="hybrid">Hybrid: twin + Gaussian process on its errors</option>
+              <option value="gp">Gaussian-process Bayesian optimization</option>
+              <option value="random">Random search (baseline)</option>
+            </select>
+          </label>
         </div>
 
         <h2>Conditions <span class="hint">edit to test any experiment in silico</span></h2>
@@ -46,7 +54,7 @@
 
         <div class="buttons">
           <button id="runManual">Run these conditions</button>
-          <button id="runNext" class="primary">Twin picks next run</button>
+          <button id="runNext" class="primary">Pick next run</button>
           <button id="runAll" class="primary">Run full campaign</button>
           <button id="reset" class="ghost">Reset</button>
         </div>

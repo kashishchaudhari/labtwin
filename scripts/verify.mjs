@@ -11,6 +11,10 @@ import { ProvenanceStore } from '../src/data/store.js';
 import { LabPipeline } from '../src/pipeline/pipeline.js';
 import { DEFAULT_SPEC } from '../src/twin/planner.js';
 import { FAULTS } from '../src/twin/plant.js';
+import { GP, normCdf } from '../src/optimizers/gp.js';
+import { OPTIMIZERS } from '../src/optimizers/index.js';
+import { step as campaignStep } from '../src/twin/campaign.js';
+import { flowsFeasible } from '../src/twin/chemistry.js';
 
 let fails = 0;
 const check = (name, ok, detail) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  ${detail}`); if (!ok) fails++; };
@@ -142,6 +146,48 @@ const newPipeline = async (seed, opts = {}) => {
   };
   const a = await hashes(), b = await hashes();
   check('Replay is deterministic', a === b && a.length > 0, `${a.split(',').length} raw files identical across two independent replays`);
+}
+
+
+// ---------- optimizers ----------
+// 10. Normal CDF accuracy against tabulated values
+{
+  const tab = [[0, 0.5], [1, 0.841345], [-1.96, 0.024998], [2.5, 0.99379]];
+  const worst = Math.max(...tab.map(([z, p]) => Math.abs(normCdf(z) - p)));
+  check('Normal CDF matches tables', worst < 1e-5, `worst error ${worst.toExponential(1)}`);
+}
+// 11. GP recovers a smooth 4-D function and its uncertainty is honest
+{
+  const g = mulberry32(3);
+  const f = (u) => Math.sin(3 * u[0]) + 0.5 * u[1] * u[1] - 0.3 * u[2] + 0.2 * Math.cos(5 * u[3]);
+  const X = Array.from({ length: 40 }, () => [g(), g(), g(), g()]);
+  const gp = new GP().fit(X, X.map((u) => f(u) + 0.01 * g.normal()));
+  let se = 0, inside = 0;
+  const N = 300;
+  for (let i = 0; i < N; i++) {
+    const u = [g(), g(), g(), g()];
+    const p = gp.predict(u);
+    se += (p.mean - f(u)) ** 2;
+    inside += Math.abs(p.mean - f(u)) <= 1.96 * p.sd;
+  }
+  const rmse = Math.sqrt(se / N), spread = 1.5; // function range is about 1.5
+  check('GP fits an unseen 4-D test function', rmse < 0.1 * spread, `hold-out RMSE ${rmse.toFixed(3)} (range ~${spread})`);
+  check('GP 95% intervals are calibrated', inside / N >= 0.85, `${((inside / N) * 100).toFixed(0)}% of 300 hold-out points inside the 95% band`);
+}
+// 12. Every optimizer proposes feasible, never-repeated conditions
+{
+  for (const [k, opt] of Object.entries(OPTIMIZERS)) {
+    const plant = new SimulatedPlant(5), twin = new Twin(), rng = mulberry32(2);
+    let ok = true;
+    const seen = new Set();
+    for (let i = 0; i < 6; i++) {
+      const r = await campaignStep({ plant, twin, spec: DEFAULT_SPEC, rng, optimizer: opt, calibrate: k === 'twin' || k === 'hybrid' });
+      const key = JSON.stringify(r.cond);
+      ok &&= flowsFeasible(r.flows) && !seen.has(key);
+      seen.add(key);
+    }
+    check(`Optimizer ${k}: feasible, no repeats`, ok, `6 proposals within pump limits and all distinct`);
+  }
 }
 
 console.log(fails ? `\n${fails} check(s) failed` : '\nAll checks passed');
