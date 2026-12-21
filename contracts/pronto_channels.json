@@ -1,0 +1,161 @@
+{
+  "_doc": "Contract for the PRONTO multiphase flow facility (Cranfield University), process data logged by DeltaV at 1 Hz. Ranges are physical plausibility limits set from the instrument roles, not fitted to the data; flows allow a small negative zero-offset. Units marked 'assumed' are not stated in the dataset's process files.",
+  "source": "Stief et al., A heterogeneous benchmark dataset for data analytics: Multiphase flow facility case study, J. Process Control 79 (2019) 41-55. doi:10.1016/j.jprocont.2019.04.009. Data: doi:10.5281/zenodo.1341583, CC BY 4.0",
+  "version": 1,
+  "channels": {
+    "air_in_1": {
+      "tag": "FT305/OUT.CV",
+      "column": "Air In1",
+      "unit": "sm3/h",
+      "min": -0.5,
+      "max": 250,
+      "description": "air inlet flow, meter 1 (FT305)"
+    },
+    "air_in_2": {
+      "tag": "FT302/OUT.CV",
+      "column": "Air In2",
+      "unit": "sm3/h",
+      "min": -0.5,
+      "max": 250,
+      "description": "air inlet flow, meter 2 (FT302)"
+    },
+    "air_temp": {
+      "tag": "FT305/AI2/OUT.CV",
+      "column": "Air T",
+      "unit": "degC (assumed)",
+      "min": -10,
+      "max": 60,
+      "description": "air inlet temperature (FT305/AI2)"
+    },
+    "air_pressure": {
+      "tag": "PT312/OUT.CV",
+      "column": "Air P",
+      "unit": "bar (assumed)",
+      "min": 0,
+      "max": 10,
+      "description": "air inlet pressure (PT312)"
+    },
+    "water_in_1": {
+      "tag": "FT102/OUT.CV",
+      "column": "Water In1",
+      "unit": "kg/s",
+      "min": -0.05,
+      "max": 5,
+      "description": "water inlet flow, meter 1 (FT102)"
+    },
+    "water_in_2": {
+      "tag": "FT104/OUT.CV",
+      "column": "Water In2",
+      "unit": "kg/s",
+      "min": -0.05,
+      "max": 5,
+      "description": "water inlet flow, meter 2 (FT104)"
+    },
+    "water_temp": {
+      "tag": "FT102/AI3/OUT.CV",
+      "column": "Water T",
+      "unit": "degC (assumed)",
+      "min": -10,
+      "max": 60,
+      "description": "water inlet temperature (FT102/AI3)"
+    },
+    "water_density": {
+      "tag": "FT102/AI2/OUT.CV",
+      "column": "Water Density ",
+      "unit": "kg/m3 (assumed)",
+      "min": 900,
+      "max": 1100,
+      "description": "water density (FT102/AI2)"
+    },
+    "mixture_zone_p": {
+      "tag": "PT417/OUT.CV",
+      "column": "Mixture zone P",
+      "unit": "bar (assumed)",
+      "min": 0,
+      "max": 10,
+      "description": "pressure at the mixing zone (PT417)"
+    },
+    "riser_outlet_p": {
+      "tag": "PT408/OUT.CV",
+      "column": "riser outlet P",
+      "unit": "bar (assumed)",
+      "min": 0,
+      "max": 10,
+      "description": "riser outlet pressure (PT408)"
+    },
+    "top_separator_p": {
+      "tag": "PT403/OUT.CV",
+      "column": "P topsep",
+      "unit": "bar (assumed)",
+      "min": 0,
+      "max": 10,
+      "description": "top separator pressure (PT403)"
+    },
+    "top_sep_gas_flow": {
+      "tag": "FT404/OUT.CV",
+      "column": "FR topsep gas",
+      "unit": "as logged",
+      "min": -0.5,
+      "max": 250,
+      "description": "gas flow out of the top separator (FT404)"
+    },
+    "top_sep_liq_flow": {
+      "tag": "FT406/OUT.CV",
+      "column": "FR topsep liquid",
+      "unit": "as logged",
+      "min": -0.05,
+      "max": 10,
+      "description": "liquid flow out of the top separator (FT406)"
+    },
+    "three_phase_p": {
+      "tag": "PT501/OUT.CV",
+      "column": "P_3phase",
+      "unit": "bar (assumed)",
+      "min": 0,
+      "max": 10,
+      "description": "three-phase separator pressure (PT501)"
+    },
+    "air_valve": {
+      "tag": "PIC501/PID1/OUT.CV",
+      "column": "Air Valve",
+      "unit": "% open",
+      "min": 0,
+      "max": 100,
+      "description": "air control valve output (PIC501)"
+    },
+    "water_level": {
+      "tag": "LI502/OUT.CV",
+      "column": "Water level",
+      "unit": "%",
+      "min": 0,
+      "max": 100,
+      "description": "separator water level (LI502)"
+    },
+    "water_coalescer": {
+      "tag": "LI503/OUT.CV",
+      "column": "Water coalescer",
+      "unit": "%",
+      "min": 0,
+      "max": 100,
+      "description": "water coalescer level (LI503)"
+    },
+    "water_level_valve": {
+      "tag": "LVC502-SR/PID1/OUT.CV",
+      "column": "Water level valve",
+      "unit": "% open",
+      "min": 0,
+      "max": 100,
+      "description": "water level control valve (LVC502)"
+    },
+    "water_tank_level": {
+      "tag": "LI101/OUT.CV",
+      "column": "water tank level",
+      "unit": "m (assumed)",
+      "min": 0,
+      "max": 5,
+      "description": "water tank level (LI101)"
+    }
+  },
+  "doc": "",
+  "mapping_note": "Columns are matched by DeltaV tag (row 2 of each export), never by display label: labels repeat within a file (e.g. 'Water In1' is both the FT102 flow meter and the PIC102 controller setpoint) and differ between export layouts."
+}

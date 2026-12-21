@@ -1,0 +1,1298 @@
+{
+  "source": "PRONTO heterogeneous benchmark (Stief et al. 2019), doi:10.5281/zenodo.1341583, CC BY 4.0",
+  "events_ingested": 1170675,
+  "ingest_seconds": 18.0,
+  "seconds_of_data": {
+    "0907": 18601,
+    "0911": 25201,
+    "0912": 14401,
+    "0626": 3601
+  },
+  "quarantined_readings": [
+    {
+      "channel": "top_sep_liq_flow",
+      "count": 30,
+      "example": "top_sep_liq_flow=-0.06821 outside contract range [-0.05, 10]"
+    }
+  ],
+  "seconds_dropped_incomplete": 30,
+  "experiment_a_cross_day": {
+    "setup": "PCA monitor (T^2 + SPE, 99th-percentile thresholds, alarm if 5 of last 10 s exceed) trained on fault-free day 0912, applied to other days",
+    "components": 5,
+    "channels": [
+      "air_in_1",
+      "air_in_2",
+      "air_pressure",
+      "air_temp",
+      "air_valve",
+      "mixture_zone_p",
+      "riser_outlet_p",
+      "three_phase_p",
+      "top_sep_gas_flow",
+      "top_sep_liq_flow",
+      "top_separator_p",
+      "water_coalescer",
+      "water_density",
+      "water_in_1",
+      "water_in_2",
+      "water_level",
+      "water_level_valve",
+      "water_temp"
+    ],
+    "false_alarm_pct": {
+      "training_day_0912": 1.95,
+      "held_out_normal_day_0626": 99.89,
+      "normal_windows_on_fault_days": 35.3
+    },
+    "fault_seconds_flagged_pct": 36.3,
+    "by_condition_and_severity": [
+      {
+        "condition": "air blockage",
+        "severity": "80",
+        "seconds": 840,
+        "flagged_pct": 1.5
+      },
+      {
+        "condition": "air blockage",
+        "severity": "70",
+        "seconds": 840,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "air blockage",
+        "severity": "60",
+        "seconds": 840,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "air blockage",
+        "severity": "50",
+        "seconds": 840,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "air blockage",
+        "severity": "40",
+        "seconds": 900,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "air blockage",
+        "severity": "30",
+        "seconds": 900,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "air blockage",
+        "severity": "20",
+        "seconds": 900,
+        "flagged_pct": 86.6
+      },
+      {
+        "condition": "air blockage",
+        "severity": "10",
+        "seconds": 1737,
+        "flagged_pct": 27.9
+      },
+      {
+        "condition": "air leakage",
+        "severity": "0",
+        "seconds": 1140,
+        "flagged_pct": 63.2
+      },
+      {
+        "condition": "air leakage",
+        "severity": "5",
+        "seconds": 1260,
+        "flagged_pct": 57.1
+      },
+      {
+        "condition": "air leakage",
+        "severity": "10",
+        "seconds": 2220,
+        "flagged_pct": 73.0
+      },
+      {
+        "condition": "air leakage",
+        "severity": "15",
+        "seconds": 2278,
+        "flagged_pct": 56.9
+      },
+      {
+        "condition": "air leakage",
+        "severity": "20",
+        "seconds": 540,
+        "flagged_pct": 100.0
+      },
+      {
+        "condition": "air leakage",
+        "severity": "25",
+        "seconds": 2100,
+        "flagged_pct": 72.5
+      },
+      {
+        "condition": "air leakage",
+        "severity": "30",
+        "seconds": 420,
+        "flagged_pct": 93.1
+      },
+      {
+        "condition": "air leakage",
+        "severity": "40",
+        "seconds": 360,
+        "flagged_pct": 100.0
+      },
+      {
+        "condition": "air leakage",
+        "severity": "90",
+        "seconds": 1021,
+        "flagged_pct": 52.1
+      },
+      {
+        "condition": "diverted flow",
+        "severity": "5",
+        "seconds": 420,
+        "flagged_pct": 6.9
+      },
+      {
+        "condition": "diverted flow",
+        "severity": "10",
+        "seconds": 960,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "diverted flow",
+        "severity": "15",
+        "seconds": 360,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "diverted flow",
+        "severity": "20",
+        "seconds": 900,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "diverted flow",
+        "severity": "30",
+        "seconds": 4440,
+        "flagged_pct": 0.2
+      },
+      {
+        "condition": "diverted flow",
+        "severity": "40",
+        "seconds": 1080,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "diverted flow",
+        "severity": "45",
+        "seconds": 360,
+        "flagged_pct": 1.9
+      },
+      {
+        "condition": "diverted flow",
+        "severity": "50",
+        "seconds": 360,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "diverted flow",
+        "severity": "60",
+        "seconds": 4259,
+        "flagged_pct": 62.9
+      },
+      {
+        "condition": "normal",
+        "severity": "n/a",
+        "seconds": 1560,
+        "flagged_pct": 52.6
+      },
+      {
+        "condition": "normal",
+        "severity": "90",
+        "seconds": 900,
+        "flagged_pct": 5.2
+      }
+    ]
+  },
+  "experiment_b_daily_reference": [
+    {
+      "variables": [
+        "air_in_1",
+        "air_in_2",
+        "air_pressure",
+        "air_temp",
+        "air_valve",
+        "mixture_zone_p",
+        "riser_outlet_p",
+        "three_phase_p",
+        "top_sep_gas_flow",
+        "top_sep_liq_flow",
+        "top_separator_p",
+        "water_coalescer",
+        "water_density",
+        "water_in_1",
+        "water_in_2",
+        "water_level",
+        "water_level_valve",
+        "water_tank_level",
+        "water_temp"
+      ],
+      "days": {
+        "0907": {
+          "reference": "0907Test2_90",
+          "reference_seconds": 480,
+          "components": 10,
+          "held_out_normal": "0907Test3_90",
+          "held_out_false_alarm_pct": 100.0
+        },
+        "0911": {
+          "reference": "0911Test5_0",
+          "reference_seconds": 720,
+          "components": 11,
+          "held_out_normal": "0911Test6_0",
+          "held_out_false_alarm_pct": 100.0
+        }
+      },
+      "by_condition_and_severity": [
+        {
+          "condition": "air blockage",
+          "severity": "80",
+          "seconds": 840,
+          "flagged_pct": 98.2
+        },
+        {
+          "condition": "air blockage",
+          "severity": "70",
+          "seconds": 840,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air blockage",
+          "severity": "60",
+          "seconds": 840,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air blockage",
+          "severity": "50",
+          "seconds": 840,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air blockage",
+          "severity": "40",
+          "seconds": 900,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air blockage",
+          "severity": "30",
+          "seconds": 900,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air blockage",
+          "severity": "20",
+          "seconds": 900,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air blockage",
+          "severity": "10",
+          "seconds": 1737,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air leakage",
+          "severity": "5",
+          "seconds": 1260,
+          "flagged_pct": 96.5
+        },
+        {
+          "condition": "air leakage",
+          "severity": "10",
+          "seconds": 2220,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air leakage",
+          "severity": "15",
+          "seconds": 2278,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air leakage",
+          "severity": "20",
+          "seconds": 540,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air leakage",
+          "severity": "25",
+          "seconds": 2100,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air leakage",
+          "severity": "30",
+          "seconds": 420,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air leakage",
+          "severity": "40",
+          "seconds": 360,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air leakage",
+          "severity": "90",
+          "seconds": 1021,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "diverted flow",
+          "severity": "5",
+          "seconds": 420,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "diverted flow",
+          "severity": "10",
+          "seconds": 960,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "diverted flow",
+          "severity": "15",
+          "seconds": 360,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "diverted flow",
+          "severity": "20",
+          "seconds": 900,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "diverted flow",
+          "severity": "30",
+          "seconds": 4440,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "diverted flow",
+          "severity": "40",
+          "seconds": 1080,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "diverted flow",
+          "severity": "45",
+          "seconds": 360,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "diverted flow",
+          "severity": "50",
+          "seconds": 360,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "diverted flow",
+          "severity": "60",
+          "seconds": 4259,
+          "flagged_pct": 100.0
+        }
+      ],
+      "by_condition": {
+        "air blockage": 99.8,
+        "air leakage": 99.6,
+        "diverted flow": 100.0
+      },
+      "label": "all 19 channels"
+    },
+    {
+      "variables": [
+        "air_in_1",
+        "air_in_2",
+        "air_pressure",
+        "air_valve",
+        "mixture_zone_p",
+        "riser_outlet_p",
+        "three_phase_p",
+        "top_sep_gas_flow",
+        "top_sep_liq_flow",
+        "top_separator_p",
+        "water_coalescer",
+        "water_in_1",
+        "water_in_2",
+        "water_level",
+        "water_level_valve"
+      ],
+      "days": {
+        "0907": {
+          "reference": "0907Test2_90",
+          "reference_seconds": 480,
+          "components": 9,
+          "held_out_normal": "0907Test3_90",
+          "held_out_false_alarm_pct": 100.0
+        },
+        "0911": {
+          "reference": "0911Test5_0",
+          "reference_seconds": 720,
+          "components": 10,
+          "held_out_normal": "0911Test6_0",
+          "held_out_false_alarm_pct": 100.0
+        }
+      },
+      "by_condition_and_severity": [
+        {
+          "condition": "air blockage",
+          "severity": "80",
+          "seconds": 840,
+          "flagged_pct": 72.9
+        },
+        {
+          "condition": "air blockage",
+          "severity": "70",
+          "seconds": 840,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air blockage",
+          "severity": "60",
+          "seconds": 840,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air blockage",
+          "severity": "50",
+          "seconds": 840,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air blockage",
+          "severity": "40",
+          "seconds": 900,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air blockage",
+          "severity": "30",
+          "seconds": 900,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air blockage",
+          "severity": "20",
+          "seconds": 900,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air blockage",
+          "severity": "10",
+          "seconds": 1737,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air leakage",
+          "severity": "5",
+          "seconds": 1260,
+          "flagged_pct": 90.3
+        },
+        {
+          "condition": "air leakage",
+          "severity": "10",
+          "seconds": 2220,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air leakage",
+          "severity": "15",
+          "seconds": 2278,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air leakage",
+          "severity": "20",
+          "seconds": 540,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air leakage",
+          "severity": "25",
+          "seconds": 2100,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air leakage",
+          "severity": "30",
+          "seconds": 420,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air leakage",
+          "severity": "40",
+          "seconds": 360,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "air leakage",
+          "severity": "90",
+          "seconds": 1021,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "diverted flow",
+          "severity": "5",
+          "seconds": 420,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "diverted flow",
+          "severity": "10",
+          "seconds": 960,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "diverted flow",
+          "severity": "15",
+          "seconds": 360,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "diverted flow",
+          "severity": "20",
+          "seconds": 900,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "diverted flow",
+          "severity": "30",
+          "seconds": 4440,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "diverted flow",
+          "severity": "40",
+          "seconds": 1080,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "diverted flow",
+          "severity": "45",
+          "seconds": 360,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "diverted flow",
+          "severity": "50",
+          "seconds": 360,
+          "flagged_pct": 100.0
+        },
+        {
+          "condition": "diverted flow",
+          "severity": "60",
+          "seconds": 4259,
+          "flagged_pct": 100.0
+        }
+      ],
+      "by_condition": {
+        "air blockage": 97.1,
+        "air leakage": 98.8,
+        "diverted flow": 100.0
+      },
+      "label": "15 process channels (ambient temperature, density, tank level removed)"
+    }
+  ],
+  "schema_by_day": {
+    "0907": {
+      "columns": 31,
+      "missing": [],
+      "duplicated": [],
+      "unmapped_tags": [
+        "FIC101/PID1/OUT.CV",
+        "FIC101/PID1/PV.CV",
+        "FIC101/PID1/SP.CV",
+        "FIC102/PID1/OUT.CV",
+        "FIC102/PID1/PV.CV",
+        "FIC102/PID1/SP.CV",
+        "FIC301/PID1/OUT.CV",
+        "FIC301/PID1/PV.CV",
+        "FIC301/PID1/SP.CV",
+        "FIC302/PID1/OUT.CV",
+        "FIC302/PID1/PV.CV",
+        "FIC302/PID1/SP.CV"
+      ]
+    },
+    "0911": {
+      "columns": 31,
+      "missing": [],
+      "duplicated": [],
+      "unmapped_tags": [
+        "FIC101/PID1/OUT.CV",
+        "FIC101/PID1/PV.CV",
+        "FIC101/PID1/SP.CV",
+        "FIC102/PID1/OUT.CV",
+        "FIC102/PID1/PV.CV",
+        "FIC102/PID1/SP.CV",
+        "FIC301/PID1/OUT.CV",
+        "FIC301/PID1/PV.CV",
+        "FIC301/PID1/SP.CV",
+        "FIC302/PID1/OUT.CV",
+        "FIC302/PID1/PV.CV",
+        "FIC302/PID1/SP.CV"
+      ]
+    },
+    "0912": {
+      "columns": 31,
+      "missing": [],
+      "duplicated": [],
+      "unmapped_tags": [
+        "FIC101/PID1/OUT.CV",
+        "FIC101/PID1/PV.CV",
+        "FIC101/PID1/SP.CV",
+        "FIC102/PID1/OUT.CV",
+        "FIC102/PID1/PV.CV",
+        "FIC102/PID1/SP.CV",
+        "FIC301/PID1/OUT.CV",
+        "FIC301/PID1/PV.CV",
+        "FIC301/PID1/SP.CV",
+        "FIC302/PID1/OUT.CV",
+        "FIC302/PID1/PV.CV",
+        "FIC302/PID1/SP.CV"
+      ]
+    },
+    "0626": {
+      "columns": 45,
+      "missing": [
+        "water_tank_level"
+      ],
+      "duplicated": [],
+      "unmapped_tags": [
+        "LI404/OUT.CV ?",
+        "LI405/OUT.CV",
+        "LVC402/PID1/OUT.CV",
+        "LVC402/PID1/OUT.SP",
+        "LVC502-SR/PID1/OUT.SP",
+        "LVC503-SR/PID1/OUT.CV",
+        "LVC503-SR/PID1/OUT.SP",
+        "LVC507/PID1/OUT.CV",
+        "LVC507/PID1/OUT.SP",
+        "P01/OUT.CV",
+        "PIC101/PID1/OUT.CV",
+        "PIC101/PID1/OUT.SP",
+        "PIC102/PID1/OUT.CV",
+        "PIC102/PID1/OUT.SP",
+        "PIC301/PID1/OUT.CV",
+        "PIC301/PID1/OUT.SP",
+        "PIC302/PID1/OUT.CV",
+        "PIC302/PID1/OUT.SP",
+        "PIC401/PID1/OUT.CV",
+        "PIC401/PID1/OUT.SP",
+        "PIC403/PID1/OUT.CV",
+        "PIC403/PID1/OUT.SP",
+        "PIC501/PID1/OUT.SP",
+        "PT416/OUT.CV",
+        "PT419/DP.CV",
+        "VLV303/OUT.CV"
+      ]
+    }
+  },
+  "channels_absent_whole_day": {
+    "water_tank_level": [
+      "0626"
+    ]
+  },
+  "stuck_sensors": [],
+  "experiment_c_operating_point_aware": {
+    "setup": "ridge regression (quadratic in 30 s-smoothed inflows) predicts 11 response channels; alarm on mean squared standardized residual above its 99th training percentile, 5 of last 10 s",
+    "inputs": [
+      "air_in_1",
+      "air_in_2",
+      "water_in_1",
+      "water_in_2"
+    ],
+    "responses": [
+      "air_pressure",
+      "air_valve",
+      "mixture_zone_p",
+      "riser_outlet_p",
+      "three_phase_p",
+      "top_sep_gas_flow",
+      "top_sep_liq_flow",
+      "top_separator_p",
+      "water_coalescer",
+      "water_level",
+      "water_level_valve"
+    ],
+    "trained_on": "day 0912 (fault-free) + the two daily reference windows",
+    "held_out_false_alarm_pct": {
+      "0907Test3_90": 0.0,
+      "0911Test6_0": 0.0,
+      "day_0626": 4.3
+    },
+    "by_condition": {
+      "air blockage": 14.7,
+      "air leakage": 22.9,
+      "diverted flow": 7.8
+    },
+    "by_condition_and_severity": [
+      {
+        "condition": "air blockage",
+        "severity": "80",
+        "seconds": 840,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "air blockage",
+        "severity": "70",
+        "seconds": 840,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "air blockage",
+        "severity": "60",
+        "seconds": 840,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "air blockage",
+        "severity": "50",
+        "seconds": 840,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "air blockage",
+        "severity": "40",
+        "seconds": 900,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "air blockage",
+        "severity": "30",
+        "seconds": 900,
+        "flagged_pct": 3.2
+      },
+      {
+        "condition": "air blockage",
+        "severity": "20",
+        "seconds": 900,
+        "flagged_pct": 87.1
+      },
+      {
+        "condition": "air blockage",
+        "severity": "10",
+        "seconds": 1737,
+        "flagged_pct": 19.1
+      },
+      {
+        "condition": "air leakage",
+        "severity": "5",
+        "seconds": 1260,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "air leakage",
+        "severity": "10",
+        "seconds": 2220,
+        "flagged_pct": 0.4
+      },
+      {
+        "condition": "air leakage",
+        "severity": "15",
+        "seconds": 2278,
+        "flagged_pct": 12.7
+      },
+      {
+        "condition": "air leakage",
+        "severity": "20",
+        "seconds": 540,
+        "flagged_pct": 100.0
+      },
+      {
+        "condition": "air leakage",
+        "severity": "25",
+        "seconds": 2100,
+        "flagged_pct": 19.1
+      },
+      {
+        "condition": "air leakage",
+        "severity": "30",
+        "seconds": 420,
+        "flagged_pct": 84.5
+      },
+      {
+        "condition": "air leakage",
+        "severity": "40",
+        "seconds": 360,
+        "flagged_pct": 100.0
+      },
+      {
+        "condition": "air leakage",
+        "severity": "90",
+        "seconds": 1021,
+        "flagged_pct": 37.5
+      },
+      {
+        "condition": "diverted flow",
+        "severity": "5",
+        "seconds": 420,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "diverted flow",
+        "severity": "10",
+        "seconds": 960,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "diverted flow",
+        "severity": "15",
+        "seconds": 360,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "diverted flow",
+        "severity": "20",
+        "seconds": 900,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "diverted flow",
+        "severity": "30",
+        "seconds": 4440,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "diverted flow",
+        "severity": "40",
+        "seconds": 1080,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "diverted flow",
+        "severity": "45",
+        "seconds": 360,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "diverted flow",
+        "severity": "50",
+        "seconds": 360,
+        "flagged_pct": 0.0
+      },
+      {
+        "condition": "diverted flow",
+        "severity": "60",
+        "seconds": 4259,
+        "flagged_pct": 23.9
+      }
+    ]
+  },
+  "per_window_experiment_a": [
+    {
+      "day": "0907",
+      "test": "0907Test1correct",
+      "condition": "normal",
+      "severity": "n/a",
+      "seconds": 1560,
+      "flagged": 821
+    },
+    {
+      "day": "0907",
+      "test": "0907Test2_90",
+      "condition": "normal",
+      "severity": "90",
+      "seconds": 480,
+      "flagged": 47
+    },
+    {
+      "day": "0907",
+      "test": "0907Test2_80",
+      "condition": "air blockage",
+      "severity": "80",
+      "seconds": 420,
+      "flagged": 13
+    },
+    {
+      "day": "0907",
+      "test": "0907Test2_70",
+      "condition": "air blockage",
+      "severity": "70",
+      "seconds": 420,
+      "flagged": 0
+    },
+    {
+      "day": "0907",
+      "test": "0907Test2_60",
+      "condition": "air blockage",
+      "severity": "60",
+      "seconds": 420,
+      "flagged": 0
+    },
+    {
+      "day": "0907",
+      "test": "0907Test2_50",
+      "condition": "air blockage",
+      "severity": "50",
+      "seconds": 420,
+      "flagged": 0
+    },
+    {
+      "day": "0907",
+      "test": "0907Test2_40",
+      "condition": "air blockage",
+      "severity": "40",
+      "seconds": 480,
+      "flagged": 0
+    },
+    {
+      "day": "0907",
+      "test": "0907Test2_30",
+      "condition": "air blockage",
+      "severity": "30",
+      "seconds": 480,
+      "flagged": 0
+    },
+    {
+      "day": "0907",
+      "test": "0907Test2_20",
+      "condition": "air blockage",
+      "severity": "20",
+      "seconds": 480,
+      "flagged": 419
+    },
+    {
+      "day": "0907",
+      "test": "0907Test2_10",
+      "condition": "air blockage",
+      "severity": "10",
+      "seconds": 840,
+      "flagged": 170
+    },
+    {
+      "day": "0907",
+      "test": "0907Test3_90",
+      "condition": "normal",
+      "severity": "90",
+      "seconds": 420,
+      "flagged": 0
+    },
+    {
+      "day": "0907",
+      "test": "0907Test3_80",
+      "condition": "air blockage",
+      "severity": "80",
+      "seconds": 420,
+      "flagged": 0
+    },
+    {
+      "day": "0907",
+      "test": "0907Test3_70",
+      "condition": "air blockage",
+      "severity": "70",
+      "seconds": 420,
+      "flagged": 0
+    },
+    {
+      "day": "0907",
+      "test": "0907Test3_60",
+      "condition": "air blockage",
+      "severity": "60",
+      "seconds": 420,
+      "flagged": 0
+    },
+    {
+      "day": "0907",
+      "test": "0907Test3_50",
+      "condition": "air blockage",
+      "severity": "50",
+      "seconds": 420,
+      "flagged": 0
+    },
+    {
+      "day": "0907",
+      "test": "0907Test3_40",
+      "condition": "air blockage",
+      "severity": "40",
+      "seconds": 420,
+      "flagged": 0
+    },
+    {
+      "day": "0907",
+      "test": "0907Test3_30",
+      "condition": "air blockage",
+      "severity": "30",
+      "seconds": 420,
+      "flagged": 0
+    },
+    {
+      "day": "0907",
+      "test": "0907Test3_20",
+      "condition": "air blockage",
+      "severity": "20",
+      "seconds": 420,
+      "flagged": 360
+    },
+    {
+      "day": "0907",
+      "test": "0907Test3_10",
+      "condition": "air blockage",
+      "severity": "10",
+      "seconds": 897,
+      "flagged": 314
+    },
+    {
+      "day": "0907",
+      "test": "0907Test4_10",
+      "condition": "air leakage",
+      "severity": "10",
+      "seconds": 240,
+      "flagged": 155
+    },
+    {
+      "day": "0907",
+      "test": "0907Test4_20",
+      "condition": "air leakage",
+      "severity": "20",
+      "seconds": 240,
+      "flagged": 240
+    },
+    {
+      "day": "0907",
+      "test": "0907Test4_30",
+      "condition": "air leakage",
+      "severity": "30",
+      "seconds": 420,
+      "flagged": 391
+    },
+    {
+      "day": "0907",
+      "test": "0907Test4_15",
+      "condition": "air leakage",
+      "severity": "15",
+      "seconds": 240,
+      "flagged": 209
+    },
+    {
+      "day": "0907",
+      "test": "0907Test4_25",
+      "condition": "air leakage",
+      "severity": "25",
+      "seconds": 240,
+      "flagged": 240
+    },
+    {
+      "day": "0907",
+      "test": "0907Test4_40",
+      "condition": "air leakage",
+      "severity": "40",
+      "seconds": 360,
+      "flagged": 360
+    },
+    {
+      "day": "0907",
+      "test": "0907Test4_90",
+      "condition": "air leakage",
+      "severity": "90",
+      "seconds": 1021,
+      "flagged": 532
+    },
+    {
+      "day": "0911",
+      "test": "0911Test5_0",
+      "condition": "air leakage",
+      "severity": "0",
+      "seconds": 720,
+      "flagged": 720
+    },
+    {
+      "day": "0911",
+      "test": "0911Test5_5",
+      "condition": "air leakage",
+      "severity": "5",
+      "seconds": 720,
+      "flagged": 720
+    },
+    {
+      "day": "0911",
+      "test": "0911Test5_10",
+      "condition": "air leakage",
+      "severity": "10",
+      "seconds": 1440,
+      "flagged": 1440
+    },
+    {
+      "day": "0911",
+      "test": "0911Test5_15",
+      "condition": "air leakage",
+      "severity": "15",
+      "seconds": 1558,
+      "flagged": 715
+    },
+    {
+      "day": "0911",
+      "test": "0911Test6_0",
+      "condition": "air leakage",
+      "severity": "0",
+      "seconds": 420,
+      "flagged": 0
+    },
+    {
+      "day": "0911",
+      "test": "0911Test6_5",
+      "condition": "air leakage",
+      "severity": "5",
+      "seconds": 540,
+      "flagged": 0
+    },
+    {
+      "day": "0911",
+      "test": "0911Test6_10",
+      "condition": "air leakage",
+      "severity": "10",
+      "seconds": 540,
+      "flagged": 26
+    },
+    {
+      "day": "0911",
+      "test": "0911Test6_15",
+      "condition": "air leakage",
+      "severity": "15",
+      "seconds": 480,
+      "flagged": 373
+    },
+    {
+      "day": "0911",
+      "test": "0911Test6_20",
+      "condition": "air leakage",
+      "severity": "20",
+      "seconds": 300,
+      "flagged": 300
+    },
+    {
+      "day": "0911",
+      "test": "0911Test6_25",
+      "condition": "air leakage",
+      "severity": "25",
+      "seconds": 1860,
+      "flagged": 1283
+    },
+    {
+      "day": "0911",
+      "test": "0911Test7_5",
+      "condition": "diverted flow",
+      "severity": "5",
+      "seconds": 420,
+      "flagged": 29
+    },
+    {
+      "day": "0911",
+      "test": "0911Test7_10",
+      "condition": "diverted flow",
+      "severity": "10",
+      "seconds": 420,
+      "flagged": 0
+    },
+    {
+      "day": "0911",
+      "test": "0911Test7_15",
+      "condition": "diverted flow",
+      "severity": "15",
+      "seconds": 360,
+      "flagged": 0
+    },
+    {
+      "day": "0911",
+      "test": "0911Test7_20",
+      "condition": "diverted flow",
+      "severity": "20",
+      "seconds": 540,
+      "flagged": 0
+    },
+    {
+      "day": "0911",
+      "test": "0911Test7_30",
+      "condition": "diverted flow",
+      "severity": "30",
+      "seconds": 3960,
+      "flagged": 0
+    },
+    {
+      "day": "0911",
+      "test": "0911Test7_40",
+      "condition": "diverted flow",
+      "severity": "40",
+      "seconds": 720,
+      "flagged": 0
+    },
+    {
+      "day": "0911",
+      "test": "0911Test7_60",
+      "condition": "diverted flow",
+      "severity": "60",
+      "seconds": 958,
+      "flagged": 256
+    },
+    {
+      "day": "0911",
+      "test": "0911Test8_10",
+      "condition": "diverted flow",
+      "severity": "10",
+      "seconds": 540,
+      "flagged": 0
+    },
+    {
+      "day": "0911",
+      "test": "0911Test8_20",
+      "condition": "diverted flow",
+      "severity": "20",
+      "seconds": 360,
+      "flagged": 0
+    },
+    {
+      "day": "0911",
+      "test": "0911Test8_30",
+      "condition": "diverted flow",
+      "severity": "30",
+      "seconds": 480,
+      "flagged": 8
+    },
+    {
+      "day": "0911",
+      "test": "0911Test8_40",
+      "condition": "diverted flow",
+      "severity": "40",
+      "seconds": 360,
+      "flagged": 0
+    },
+    {
+      "day": "0911",
+      "test": "0911Test8_45",
+      "condition": "diverted flow",
+      "severity": "45",
+      "seconds": 360,
+      "flagged": 7
+    },
+    {
+      "day": "0911",
+      "test": "0911Test8_50",
+      "condition": "diverted flow",
+      "severity": "50",
+      "seconds": 360,
+      "flagged": 0
+    },
+    {
+      "day": "0911",
+      "test": "0911Test8_60",
+      "condition": "diverted flow",
+      "severity": "60",
+      "seconds": 3301,
+      "flagged": 2423
+    }
+  ]
+}

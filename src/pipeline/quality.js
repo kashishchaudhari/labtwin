@@ -6,14 +6,11 @@
 import { GC_IS_EXPECTED_AREA } from '../twin/instruments.js';
 import { feedConc } from '../twin/chemistry.js';
 
-export const CHANNEL_RANGES = {
-  T_block_C: [0, 200],
-  P_bar: [0, 20],
-  flow_A_mL_min: [0, 12],
-  flow_B_mL_min: [0, 12],
-  flow_C_mL_min: [0, 12],
-  ir_conversion: [-0.1, 1.1],
-};
+import CHANNEL_CONTRACT from '../../contracts/channels.json' with { type: 'json' };
+
+// Channel ranges come from the shared contract (contracts/channels.json), the same
+// file the Python lakehouse validates against.
+export const CHANNEL_RANGES = Object.fromEntries(Object.entries(CHANNEL_CONTRACT.channels).map(([k, c]) => [k, [c.min, c.max]]));
 
 // Limits are set from 500 clean baseline runs (npm run baseline): each sits more than
 // 4 standard deviations beyond what normal noise and pump calibration bias produce.

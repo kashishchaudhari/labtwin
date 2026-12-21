@@ -1,0 +1,402 @@
+[
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test1correct",
+    "condition": "normal",
+    "severity": "n/a",
+    "start": "2017-09-07T12:57:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test2_90",
+    "condition": "normal",
+    "severity": "90",
+    "start": "2017-09-07T13:24:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test2_80",
+    "condition": "air blockage",
+    "severity": "80",
+    "start": "2017-09-07T13:33:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test2_70",
+    "condition": "air blockage",
+    "severity": "70",
+    "start": "2017-09-07T13:41:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test2_60",
+    "condition": "air blockage",
+    "severity": "60",
+    "start": "2017-09-07T13:49:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test2_50",
+    "condition": "air blockage",
+    "severity": "50",
+    "start": "2017-09-07T13:57:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test2_40",
+    "condition": "air blockage",
+    "severity": "40",
+    "start": "2017-09-07T14:05:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test2_30",
+    "condition": "air blockage",
+    "severity": "30",
+    "start": "2017-09-07T14:14:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test2_20",
+    "condition": "air blockage",
+    "severity": "20",
+    "start": "2017-09-07T14:23:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test2_10",
+    "condition": "air blockage",
+    "severity": "10",
+    "start": "2017-09-07T14:32:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test3_90",
+    "condition": "normal",
+    "severity": "90",
+    "start": "2017-09-07T14:47:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test3_80",
+    "condition": "air blockage",
+    "severity": "80",
+    "start": "2017-09-07T14:55:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test3_70",
+    "condition": "air blockage",
+    "severity": "70",
+    "start": "2017-09-07T15:03:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test3_60",
+    "condition": "air blockage",
+    "severity": "60",
+    "start": "2017-09-07T15:11:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test3_50",
+    "condition": "air blockage",
+    "severity": "50",
+    "start": "2017-09-07T15:19:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test3_40",
+    "condition": "air blockage",
+    "severity": "40",
+    "start": "2017-09-07T15:27:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test3_30",
+    "condition": "air blockage",
+    "severity": "30",
+    "start": "2017-09-07T15:35:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test3_20",
+    "condition": "air blockage",
+    "severity": "20",
+    "start": "2017-09-07T15:43:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test3_10",
+    "condition": "air blockage",
+    "severity": "10",
+    "start": "2017-09-07T15:51:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test4_10",
+    "condition": "air leakage",
+    "severity": "10",
+    "start": "2017-09-07T16:07:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test4_20",
+    "condition": "air leakage",
+    "severity": "20",
+    "start": "2017-09-07T16:12:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test4_30",
+    "condition": "air leakage",
+    "severity": "30",
+    "start": "2017-09-07T16:17:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test4_15",
+    "condition": "air leakage",
+    "severity": "15",
+    "start": "2017-09-07T16:25:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test4_25",
+    "condition": "air leakage",
+    "severity": "25",
+    "start": "2017-09-07T16:30:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test4_40",
+    "condition": "air leakage",
+    "severity": "40",
+    "start": "2017-09-07T16:35:00Z"
+  },
+  {
+    "day": "0907",
+    "date": "2017-09-07",
+    "test": "0907Test4_90",
+    "condition": "air leakage",
+    "severity": "90",
+    "start": "2017-09-07T16:42:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test5_0",
+    "condition": "air leakage",
+    "severity": "0",
+    "start": "2017-09-11T10:34:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test5_5",
+    "condition": "air leakage",
+    "severity": "5",
+    "start": "2017-09-11T10:47:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test5_10",
+    "condition": "air leakage",
+    "severity": "10",
+    "start": "2017-09-11T11:00:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test5_15",
+    "condition": "air leakage",
+    "severity": "15",
+    "start": "2017-09-11T11:25:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test6_0",
+    "condition": "air leakage",
+    "severity": "0",
+    "start": "2017-09-11T11:52:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test6_5",
+    "condition": "air leakage",
+    "severity": "5",
+    "start": "2017-09-11T12:00:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test6_10",
+    "condition": "air leakage",
+    "severity": "10",
+    "start": "2017-09-11T12:10:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test6_15",
+    "condition": "air leakage",
+    "severity": "15",
+    "start": "2017-09-11T12:20:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test6_20",
+    "condition": "air leakage",
+    "severity": "20",
+    "start": "2017-09-11T12:29:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test6_25",
+    "condition": "air leakage",
+    "severity": "25",
+    "start": "2017-09-11T12:35:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test7_5",
+    "condition": "diverted flow",
+    "severity": "5",
+    "start": "2017-09-11T13:07:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test7_10",
+    "condition": "diverted flow",
+    "severity": "10",
+    "start": "2017-09-11T13:15:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test7_15",
+    "condition": "diverted flow",
+    "severity": "15",
+    "start": "2017-09-11T13:23:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test7_20",
+    "condition": "diverted flow",
+    "severity": "20",
+    "start": "2017-09-11T13:30:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test7_30",
+    "condition": "diverted flow",
+    "severity": "30",
+    "start": "2017-09-11T13:40:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test7_40",
+    "condition": "diverted flow",
+    "severity": "40",
+    "start": "2017-09-11T14:47:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test7_60",
+    "condition": "diverted flow",
+    "severity": "60",
+    "start": "2017-09-11T15:00:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test8_10",
+    "condition": "diverted flow",
+    "severity": "10",
+    "start": "2017-09-11T15:17:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test8_20",
+    "condition": "diverted flow",
+    "severity": "20",
+    "start": "2017-09-11T15:27:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test8_30",
+    "condition": "diverted flow",
+    "severity": "30",
+    "start": "2017-09-11T15:34:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test8_40",
+    "condition": "diverted flow",
+    "severity": "40",
+    "start": "2017-09-11T15:43:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test8_45",
+    "condition": "diverted flow",
+    "severity": "45",
+    "start": "2017-09-11T15:50:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test8_50",
+    "condition": "diverted flow",
+    "severity": "50",
+    "start": "2017-09-11T15:57:00Z"
+  },
+  {
+    "day": "0911",
+    "date": "2017-09-11",
+    "test": "0911Test8_60",
+    "condition": "diverted flow",
+    "severity": "60",
+    "start": "2017-09-11T16:04:00Z"
+  }
+]

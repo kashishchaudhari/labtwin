@@ -2,6 +2,7 @@
 // instrument faults, written to a SQLite provenance database plus standard exports.
 // Usage: node scripts/pipeline.mjs [decisions=10] [faultRate=0.3] [seed=7]
 import { writeFileSync, mkdirSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import initSqlJs from 'sql.js';
 import { ProvenanceStore } from '../src/data/store.js';
 import { LabPipeline } from '../src/pipeline/pipeline.js';
@@ -32,6 +33,7 @@ for (let i = 0; i < decisions; i++) {
 
 mkdirSync('results/exports', { recursive: true });
 writeFileSync('results/labtwin.sqlite', store.export());
+writeFileSync('results/events.jsonl.gz', gzipSync(pipeline.log.toJSONL()));
 for (const r of store.all("SELECT ra.run_id, ra.hash FROM run_artifacts ra JOIN runs ru ON ru.id = ra.run_id WHERE ra.kind = 'ir_spectrum' AND ru.status = 'accepted'")) {
   writeFileSync(`results/exports/${r.run_id}.jdx`, store.artifactText(r.hash));
 }
@@ -71,5 +73,5 @@ ${checkRates.map((c) => `| ${c.check_id} | ${c.severity} | ${c.passed}/${c.n} |`
 ${['stream', 'persist', 'validate', 'learn', 'decide', 'data_to_decision'].map((s) => `| ${s} | ${med(s)} |`).join('\n')}
 `;
 writeFileSync('results/pipeline_report.md', report);
-console.log(`\nWrote results/labtwin.sqlite, results/exports/*.jdx, results/campaign.ord-style.json, results/pipeline_report.md`);
+console.log(`\nWrote results/labtwin.sqlite, results/events.jsonl.gz (${pipeline.log.count} events), results/exports/*.jdx, results/campaign.ord-style.json, results/pipeline_report.md`);
 console.log(stats);

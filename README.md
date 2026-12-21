@@ -6,7 +6,8 @@ needs: streamed telemetry, a quality gate that quarantines bad data before the
 model learns from it, and full provenance from every AI decision to the raw
 instrument files behind each result.
 
-**Live demo:** https://kashishchaudhari.github.io/labtwin/
+**Live demo:** https://kashishchaudhari.github.io/labtwin/ &nbsp;
+[![CI](https://github.com/kashishchaudhari/labtwin/actions/workflows/ci.yml/badge.svg)](https://github.com/kashishchaudhari/labtwin/actions/workflows/ci.yml)
 
 ![screenshot](docs/screenshot.png)
 
@@ -16,6 +17,10 @@ instrument files behind each result.
 - **Fault injection:** pump stall, IR probe drift, gas bubbles and a missed internal standard, each caught in 20 of 20 tests
 - **Four pluggable optimizers**, benchmarked head to head: physics twin, Gaussian-process Bayesian optimization, a hybrid of the two, and random search
 - **Standard formats:** IR spectra as JCAMP-DX, campaigns as Open Reaction Database-style JSON, the whole run history as a SQLite file
+- **Lakehouse:** every event lands in a bronze/silver/gold Parquet lake through a checkpointed, crash-safe consumer; DuckDB queries it; 1M events ingest in about 14 s on 2 vCPUs
+- **Shared data contracts:** one JSON contract per source drives both the browser quality gate and the Python consumer
+- **Real data:** 1.17M readings from the PRONTO multiphase flow benchmark run through the same pipeline; it quarantines real sensor glitches, reports schema drift, and an operating-point-aware monitor separates faults from setpoint changes
+- **CI:** every push runs the 23 JavaScript checks, the build and 13 Python tests (two on real PRONTO rows) before deploying
 - **3D rig** modeled in Blender, rendered with three.js; static site on GitHub Pages, no backend or API keys
 
 The case study is in [EXPERIMENT.md](EXPERIMENT.md): HCl-catalyzed esterification
@@ -32,6 +37,11 @@ npm run baseline     # 500 clean runs used to set the quality-gate thresholds
 npm run benchmark    # 4 optimizers x 20 identical plants, 8- and 16-run budgets
 npm run campaign     # 20 seeded campaigns vs an 81-run factorial screen
 npm run build        # static site in dist/
+
+pip install -r lakehouse/requirements.txt
+pytest lakehouse/tests                                                   # 13 tests: exactly-once, replay, lineage, real PRONTO rows
+python -m labtwin_lake consume results/events.jsonl.gz --lake /tmp/lake   # run from lakehouse/
+python -m labtwin_lake gold --lake /tmp/lake
 ```
 
 ## Data pipeline
@@ -108,6 +118,58 @@ One run in the demo shows why this matters: with the internal standard missing,
 GC still reports a plausible-looking 62.9% conversion. Only the internal-standard
 and mass-balance checks reveal that the absolute concentrations are off by
 about 34 times, so the run is quarantined instead of silently corrupting the model.
+
+## Lakehouse (`lakehouse/`)
+
+The browser pipeline writes every event to a log (`results/events.jsonl.gz`, 3,752
+events for the demo campaign). A Python consumer turns that log into a queryable lake:
+
+```
+ event log ──▶ consumer ──▶ bronze/   raw batches, gzip, kept for replay
+ (JSON Lines,   (validate     silver/   typed Parquet per topic; telemetry partitioned by event_date
+  any topic)     against      quarantine/  every rejected record with its reason and raw text
+                 contracts)   gold/     run_summary (one row per run, with lineage hashes), check_stats, daily_quality
+                     │
+                     └── _state/checkpoint.json  (source position, written atomically after each batch)
+```
+
+- **Contracts, not ad hoc checks.** `contracts/events.schema.json` (JSON Schema) defines every topic's envelope and payload; `contracts/channels.json` holds sensor ranges. The browser quality gate imports the same channel file, so the two can't drift apart.
+- **Effectively-once.** Delivery is at-least-once; batch files are named by batch number and the checkpoint is replaced atomically after the files are written, so a crash replays a batch onto the same filenames. DuckDB views de-duplicate on natural keys (topic, key, offset) for replays from a fresh lake. Tested by killing the consumer mid-batch and restarting.
+- **Streaming mode.** `--follow` tails a growing `.jsonl` file by byte offset, holding back a half-written last line until it is complete.
+- **Every record accounted for.** Per topic, `in = silver + quarantined`, checked in tests and recorded in the checkpoint.
+- **Gold matches the source of truth.** A test rebuilds the gold run summary and compares it, column by column and hash by hash, to the SQLite provenance store written by the browser pipeline.
+
+**Scale test** (`lakehouse/bench_scale.py`, synthetic campaigns from `scripts/generate_events.mjs`):
+
+| | Result |
+|---|---|
+| Events (1,005,210 telemetry readings, 3,285 runs, 125 days) | 1,027,885 |
+| Ingest: validate, bronze + silver Parquet, checkpoint | 13.5 s (about 76,000 events/s, 2 vCPUs, one process) |
+| Silver size vs gzip source | 16.8 MB vs 27.0 MB |
+| Steady-state lookup for one run | 26 ms |
+| Join pump flow vs command over every run | 258 ms |
+| One day of telemetry (partition pruning) | 9 ms |
+
+Full table: `results/scale_report.md`.
+
+## Real data: PRONTO (`lakehouse/pronto_study.py`)
+
+LabTwin's own numbers are simulated, so the pipeline also runs on real plant data:
+the PRONTO benchmark (Stief et al., 2019), 1 Hz DeltaV exports from Cranfield
+University's multiphase flow rig with logged fault experiments (air blockage, air
+leakage, diverted flow). Four days, 17.2 hours, 1,170,675 readings, mapped onto 19
+channels by `contracts/pronto_channels.json`.
+
+What came out of it (full write-up: [results/pronto_report.md](results/pronto_report.md)):
+
+- **30 real sensor glitches quarantined** (negative liquid flow on the top separator), each kept with its raw record.
+- **Schema drift reported, not hidden:** the June export uses a newer layout and lacks the water tank level tag; the reader says so instead of filling zeros.
+- **A bug the simulated data never would have found:** column labels repeat in real exports (`Water In1` is both a flow meter and a controller setpoint), and the first reader silently picked the setpoint. Columns are now matched by DeltaV tag, a duplicate is an error, and a test on real rows guards it.
+- **Monitoring that survives setpoint changes.** A PCA monitor trained on a fault-free day raises alarms on 99.9% of a held-out normal day, because it can't tell a new flow setpoint from a fault. A residual monitor that predicts the plant's responses from its commanded inflows cuts false alarms on held-out normal data to 0–4% and catches the severe faults (84–100% of seconds flagged with the air valve closed to 20% or leak valves opened 20–40%), while mild faults and most diverted-flow cases go undetected.
+
+Data: doi:10.5281/zenodo.1341583, CC BY 4.0. The 1.7 GB archive is not in this repo;
+`lakehouse/tests/data/pronto/` holds two small unmodified excerpts (360 rows) for CI,
+cut by `lakehouse/make_pronto_excerpt.py`.
 
 ## Optimizers (`npm run benchmark`)
 
@@ -199,7 +261,10 @@ src/data/          SQLite schema, provenance store (sql.js), SHA-256 hashing,
                    JCAMP-DX / CSV / ORD-style exporters
 src/main.js        UI: 3D rig, charts, results table, lineage viewer, fault injection
 blender/           build_rig.py builds the rig from src/rig_layout.json -> public/rig.glb
-scripts/           verify, pipeline, baseline, benchmark_optimizers, run_campaign
+scripts/           verify, pipeline, baseline, benchmark_optimizers, run_campaign, generate_events
+contracts/         event schema (JSON Schema), LabTwin and PRONTO channel contracts
+lakehouse/         Python consumer (bronze/silver/gold Parquet), DuckDB views, PRONTO reader
+                   and monitors, scale benchmark, tests
 ```
 
 **Swapping in real hardware:** write a `HardwarePlant` with the same
@@ -209,14 +274,15 @@ gate, provenance store, twin and UI stay as they are.
 
 ## Roadmap
 
-- A real message broker (Kafka or MQTT) in place of the in-process bus, with end-to-end latency measured across the network
+- A real message broker (Kafka or MQTT) in place of the in-process bus and the log file, with end-to-end latency measured across the network
+- Operating-point-aware monitoring with dynamics (lagged inputs) and per-fault diagnosis on PRONTO, using the alarm logs too
 - A small API with per-user campaigns, so remote users can submit goals and fetch results
 - Calibration and hold-out validation against published esterification kinetics
 - More benchmark seeds, and plants whose chemistry differs from the twin's model, to test whether the hybrid's edge holds
 
 ## Deploy
 
-**GitHub Pages (live):** every push to `main` builds and deploys through `.github/workflows/pages.yml`.
+**GitHub Pages (live):** `.github/workflows/ci.yml` runs the JavaScript checks, the build and the Python tests on every push and pull request; on `main` it deploys only if all of them pass.
 **Vercel:** import the repo; `vercel.json` sets the Vite build and `dist` output.
 
 Rebuild the 3D model after changing `src/rig_layout.json`:

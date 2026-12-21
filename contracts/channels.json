@@ -1,0 +1,12 @@
+{
+  "_doc": "Telemetry channel contract shared by the JS pipeline (src/pipeline/quality.js) and the Python lakehouse (lakehouse/). Readings outside [min, max] are rejected.",
+  "version": 1,
+  "channels": {
+    "T_block_C":      { "unit": "degC",   "min": 0,    "max": 200,  "description": "reactor heating block temperature" },
+    "P_bar":          { "unit": "bar",    "min": 0,    "max": 20,   "description": "pressure upstream of the back-pressure regulator" },
+    "flow_A_mL_min":  { "unit": "mL/min", "min": 0,    "max": 12,   "description": "measured flow, pump A (acetic acid)" },
+    "flow_B_mL_min":  { "unit": "mL/min", "min": 0,    "max": 12,   "description": "measured flow, pump B (ethanol)" },
+    "flow_C_mL_min":  { "unit": "mL/min", "min": 0,    "max": 12,   "description": "measured flow, pump C (HCl in ethanol)" },
+    "ir_conversion":  { "unit": "fraction", "min": -0.1, "max": 1.1, "description": "acetic acid conversion from inline FTIR" }
+  }
+}

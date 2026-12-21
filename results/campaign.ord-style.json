@@ -3,7 +3,7 @@
   "note": "Layout follows Open Reaction Database concepts (inputs, conditions, outcomes, provenance); not schema-validated ORD.",
   "campaign": {
     "id": "lt-7-cb67afc3",
-    "created_at": "2026-12-21T20:53:36.886Z",
+    "created_at": "2026-12-21T22:19:22.426Z",
     "seed": 7,
     "target": 0.6,
     "tolerance": 0.015,

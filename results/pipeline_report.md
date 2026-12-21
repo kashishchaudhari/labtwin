@@ -30,9 +30,9 @@ Seed 7, 10 decisions, fault rate 0.3.
 
 | Stage | ms |
 |---|---|
-| stream | 0.4 |
-| persist | 18.0 |
+| stream | 0.8 |
+| persist | 21.9 |
 | validate | 0.8 |
-| learn | 247.1 |
-| decide | 169.0 |
-| data_to_decision | 389.3 |
+| learn | 263.1 |
+| decide | 164.7 |
+| data_to_decision | 350.2 |

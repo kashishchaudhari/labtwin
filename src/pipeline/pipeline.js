@@ -4,7 +4,7 @@
 //   -> accepted: twin learns, next decision precomputed | quarantined: retried
 // Every hop is written to the provenance store, and every stage is timed.
 
-import { EventBus, TOPICS } from './bus.js';
+import { EventBus, EventLog, TOPICS } from './bus.js';
 import { validateEvent, findSpikes, detectSteadyState, runChecks, THRESHOLDS } from './quality.js';
 import { irToJcamp, gcTraceToCsv, gcPeakTable } from '../data/exports.js';
 import { sha256, stableJson } from '../data/hash.js';
@@ -41,7 +41,8 @@ class RunStream {
     this.byChannel = {};
   }
   ingest(env) {
-    const e = env.payload;
+    const p = env.payload;
+    const e = { seq: p.seq, t: p.t_min, channel: p.channel, value: p.value };
     const err = validateEvent(e);
     if (err) this.invalid.push(err);
     this.events.push(e);
@@ -58,10 +59,11 @@ class RunStream {
 }
 
 export class LabPipeline {
-  constructor({ plant, twin, store, rng, spec, seed, learn = true, optimizer = OPTIMIZERS.twin }) {
-    Object.assign(this, { plant, twin, store, rng, spec, seed, learn });
+  constructor({ plant, twin, store, rng, spec, seed, learn = true, optimizer = OPTIMIZERS.twin, epochMs = Date.UTC(2027, 0, 4, 9, 0, 0) }) {
+    Object.assign(this, { plant, twin, store, rng, spec, seed, learn, epochMs });
     this._optimizer = optimizer;
     this.bus = new EventBus();
+    this.log = new EventLog(this.bus);
     this.decisionSeq = 0;
     this.attemptSeq = 0;
     this.nextPlan = null;
@@ -86,6 +88,11 @@ export class LabPipeline {
     return this._optimizer.propose({ twin: this.twin, spec: this.spec, rng: this.rng });
   }
 
+  // rig minutes -> UTC timestamp (deterministic, so replays produce identical event times)
+  at(rigMinutes) {
+    return new Date(this.epochMs + rigMinutes * 60000).toISOString();
+  }
+
   plan(cond) {
     if (cond) return { cond, reason: 'Manual conditions' };
     if (this.nextPlan) return this.nextPlan;
@@ -108,6 +115,13 @@ export class LabPipeline {
     const flows = flowsFromConditions(plan.cond);
     const commandId = `${decisionId}-cmd`;
     this.store.recordCommand({ id: commandId, decisionId, flows, T: plan.cond.T });
+    this.bus.publish(TOPICS.decision, decisionId, this.at(this.plant.clock), {
+      campaign_id: this.campaignId, decision_id: decisionId, seq, optimizer: cond ? 'manual' : this._optimizer.id,
+      reason: plan.reason, conditions: plan.cond, predicted_conversion: predBefore.X, predicted_etcl_ratio: predBefore.etclRatio,
+    });
+    this.bus.publish(TOPICS.command, decisionId, this.at(this.plant.clock), {
+      command_id: commandId, decision_id: decisionId, q_a_ml_min: flows.qA, q_b_ml_min: flows.qB, q_c_ml_min: flows.qC, t_set_c: plan.cond.T,
+    });
 
     const attempts = [];
     for (let attempt = 1; attempt <= 2; attempt++) {
@@ -121,10 +135,10 @@ export class LabPipeline {
       let t0 = now();
       const proc = new RunStream(plan.cond.tau);
       const unsub = this.bus.subscribe(TOPICS.telemetry, (env) => env.key === runId && proc.ingest(env));
-      res.telemetry.forEach((e, i) => this.bus.publish(TOPICS.telemetry, runId, res.startClock + e.t, { ...e, seq: i }));
+      res.telemetry.forEach((e, i) => this.bus.publish(TOPICS.telemetry, runId, this.at(res.startClock + e.t), { seq: i, t_min: e.t, channel: e.channel, value: e.value }));
       unsub();
       const stream = proc.finish();
-      this.bus.publish(TOPICS.steady, runId, res.startClock + (stream.steadyAt ?? 0), { steadyAt: stream.steadyAt });
+      this.bus.publish(TOPICS.steady, runId, this.at(res.startClock + (stream.steadyAt ?? 0)), { steady_at_min: stream.steadyAt, spikes_removed: stream.spikes.length });
       t.stream = now() - t0;
 
       // 2. raw instrument files, content-addressed
@@ -133,13 +147,14 @@ export class LabPipeline {
       const gcHash = await this.store.putArtifact(runId, 'gc_chromatogram', 'text/csv', gcTraceToCsv(res.gc.trace));
       const peakHash = await this.store.putArtifact(runId, 'gc_peak_table', 'application/json', gcPeakTable(res.gc.areas));
       this.store.insertTelemetry(runId, proc.events);
-      this.bus.publish(TOPICS.instrument, runId, res.rigMinutes, { irHash, gcHash, peakHash });
+      this.bus.publish(TOPICS.instrument, runId, this.at(res.rigMinutes), { ir_sha256: irHash, gc_sha256: gcHash, peaks_sha256: peakHash });
       t.persist = now() - t0;
 
       // 3. quality gate
       t0 = now();
       const q = runChecks({ cond: plan.cond, flowsSet: flows, stream, gcAreas: res.gc.areas, gcQuant: res.gc.quant, irQuant: res.ir.quant });
       this.store.recordChecks(runId, q.checks);
+      this.bus.publish(TOPICS.quality, runId, this.at(res.rigMinutes), { status: q.status, checks: q.checks });
       t.validate = now() - t0;
 
       const gq = res.gc.quant;
@@ -155,11 +170,18 @@ export class LabPipeline {
         t0 = now();
         if (!cond) this.nextPlan = this.propose();
         t.decide = now() - t0;
-        this.bus.publish(TOPICS.measurement, runId, res.rigMinutes, measured);
       }
+      this.bus.publish(TOPICS.measurement, runId, this.at(res.rigMinutes), {
+        conv_gc: measured.X_gc, conv_ir: measured.X_ir, etcl_ratio: measured.etclRatio, etoac_mmol_h: measured.prod,
+        used_for_learning: q.status === 'accepted', derived_from: [irHash, peakHash, gcHash],
+      });
       t.data_to_decision = Object.values(t).reduce((a, b) => a + b, 0);
       this.store.recordTimings(runId, t);
       this.store.finishRun(runId, q.status, stream.steadyAt);
+      this.bus.publish(TOPICS.run, runId, this.at(res.rigMinutes), {
+        run_id: runId, campaign_id: this.campaignId, decision_id: decisionId, attempt, status: q.status, injected_fault: fault,
+        steady_at_min: stream.steadyAt, calibration_id: this.calibrationId,
+      });
 
       attempts.push({
         n: ++this.attemptSeq, runId, decisionSeq: seq, attempt, fault, status: q.status, checks: q.checks, timings: t,
