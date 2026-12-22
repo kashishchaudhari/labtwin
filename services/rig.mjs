@@ -1,8 +1,9 @@
 // Rig service: runs each requested command on the (simulated) rig and streams what
 // its sensors and instruments produce. Swap SimulatedPlant for a HardwarePlant to
-// drive real pumps.   in: lab.run_request   out: rig.telemetry, rig.raw
+// drive real pumps.   in: lab.run_request   out: rig.telemetry, rig.raw (lab.run when the interlock refuses)
 import { startService } from './runtime.mjs';
 import { SimulatedPlant } from '../src/twin/plant.js';
+import { validateJob } from '../src/safety/envelope.js';
 
 await startService({
   name: 'rig',
@@ -10,6 +11,17 @@ await startService({
   init: () => ({ plants: new Map() }),
   async handle(topic, env, { replay, state, bus }) {
     const p = env.payload;
+    // Interlock: the rig re-checks every command against the safety envelope itself, so
+    // a planner bug or a message that bypassed the API still can't run unsafe conditions.
+    const safety = validateJob({ conditions: p.conditions, reagents: p.reagents ?? undefined });
+    if (!safety.ok) {
+      bus.publish('lab.run', p.run_id, env.event_time, {
+        run_id: p.run_id, campaign_id: p.campaign_id, decision_id: p.decision_id, attempt: p.attempt, status: 'rejected',
+        injected_fault: p.fault ?? null, steady_at_min: null, calibration_id: null,
+        detail: safety.violations.map((v) => `${v.code}: ${v.message}`).join('; '),
+      });
+      return !replay;
+    }
     if (!state.plants.has(p.campaign_id)) state.plants.set(p.campaign_id, new SimulatedPlant(p.seed));
     const res = await state.plants.get(p.campaign_id).run(p.conditions, { faults: p.fault ? { [p.fault]: true } : {} });
     const at = (m) => new Date(p.epoch_ms + m * 60000).toISOString();

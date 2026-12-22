@@ -1,0 +1,36 @@
+{
+  "doc": "Physical safety envelope of the LabTwin rig. Enforced by the API before a job is queued (api/labtwin_api/safety.py), and again by the planner and as an interlock by the rig service (src/safety/envelope.js). Values describe the configured rig; change them here, nowhere else. Numbers are engineering defaults for a PFA coil flow rig, not a certified safety case.",
+  "version": "1.0",
+  "rig": {
+    "reactor_volume_mL": 10,
+    "coil_inner_diameter_mm": 1.5875,
+    "coil_material": "PFA",
+    "wetted_materials": ["PFA", "PTFE", "PEEK", "ETFE", "sapphire", "ruby"],
+    "back_pressure_regulator_bar_g": 6.895,
+    "rated_pressure_bar_g": 10.0,
+    "pump_flow_mL_min": [0.005, 10.0],
+    "atmospheric_bar": 1.013
+  },
+  "limits": {
+    "T_C": [20, 130],
+    "tau_min": [1, 60],
+    "ratio": [0.5, 10],
+    "cat_mol_pct": [0, 10]
+  },
+  "boiling": {
+    "doc": "Keep the stream liquid: the vapor pressure of the most volatile bulk component at the set temperature must stay below this fraction of the absolute system pressure. Antoine constants for ethanol (log10 P[mmHg] = A - B / (C + T[degC])); fitted to about 93 degC and extrapolated above it, which is why the margin is generous. Dissolved HCl and the ethyl chloride side product are not modeled.",
+    "component": "ethanol",
+    "antoine": { "A": 8.20417, "B": 1642.89, "C": 230.3 },
+    "max_fraction_of_system_pressure": 0.8
+  },
+  "pressure_drop": {
+    "doc": "Laminar (Hagen-Poiseuille) pressure drop across the coil, added to the back-pressure setting to predict pump outlet pressure.",
+    "viscosity_mPa_s": 1.2
+  },
+  "process_models": {
+    "esterification-pfr": {
+      "doc": "The only chemistry the twin is validated for. Other reagent sets are refused: the rig would run blind.",
+      "feeds": { "A": ["acetic_acid"], "B": ["ethanol"], "C": ["hcl_ethanol_1p25M"] }
+    }
+  }
+}

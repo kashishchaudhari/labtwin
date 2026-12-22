@@ -276,9 +276,13 @@ def flatten(topic: str, p: dict) -> dict:
                 "used_for_learning": bool(p.get("used_for_learning")), "derived_from": ",".join(p["derived_from"])}
     if topic == "lab.run":
         return {"run_id": p["run_id"], "decision_id": p["decision_id"], "attempt": p["attempt"], "status": p["status"],
-                "injected_fault": p.get("injected_fault"), "steady_at_min": p.get("steady_at_min"), "calibration_id": p.get("calibration_id")}
+                "injected_fault": p.get("injected_fault"), "steady_at_min": p.get("steady_at_min"), "calibration_id": p.get("calibration_id"),
+                "detail": p.get("detail")}
     if topic == "lab.campaign":
-        return {k: p.get(k) for k in ("seed", "decisions", "fault_rate", "optimizer", "request_id")}
+        return {**{k: p.get(k) for k in ("seed", "decisions", "fault_rate", "optimizer", "request_id")},
+                "kind": p.get("kind") or "campaign", "tenant": p.get("tenant"),
+                "conditions_json": json.dumps(p["conditions"]) if p.get("conditions") else None,
+                "reagents_json": json.dumps(p["reagents"]) if p.get("reagents") else None}
     if topic == "lab.campaign_status":
         return {k: p.get(k) for k in ("status", "decisions_done", "runs", "detail")}
     return {}

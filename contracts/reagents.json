@@ -1,0 +1,19 @@
+{
+  "doc": "Reagent registry used for compatibility checks. Hazard classes follow the spirit of reactivity-group charts (e.g. CAMEO Chemicals) in simplified form; material notes are typical chemical-resistance chart entries. Check the manufacturer's data before relying on them.",
+  "reagents": {
+    "acetic_acid": { "name": "Glacial acetic acid", "classes": ["acid_weak", "flammable", "organic"], "conc_M": { "AcOH": 17.4 }, "incompatible_materials": [] },
+    "ethanol": { "name": "Absolute ethanol", "classes": ["flammable", "organic"], "conc_M": { "EtOH": 17.1 }, "incompatible_materials": [] },
+    "hcl_ethanol_1p25M": { "name": "1.25 M HCl in ethanol", "classes": ["acid_strong", "flammable", "organic"], "conc_M": { "HCl": 1.25, "EtOH": 16.6 }, "incompatible_materials": ["stainless_steel"] },
+    "methanol": { "name": "Methanol", "classes": ["flammable", "organic"], "conc_M": { "MeOH": 24.7 }, "incompatible_materials": [] },
+    "water": { "name": "Water", "classes": ["aqueous"], "conc_M": {}, "incompatible_materials": [] },
+    "sulfuric_acid_conc": { "name": "Concentrated sulfuric acid", "classes": ["acid_strong", "oxidizer"], "conc_M": { "H2SO4": 18.0 }, "incompatible_materials": ["PEEK", "stainless_steel"] },
+    "sodium_hydroxide_1M": { "name": "1 M sodium hydroxide", "classes": ["base_strong", "aqueous"], "conc_M": { "NaOH": 1.0 }, "incompatible_materials": ["sapphire"] },
+    "sodium_hypochlorite": { "name": "Sodium hypochlorite (bleach, ~12%)", "classes": ["oxidizer", "hypochlorite", "aqueous"], "conc_M": { "NaOCl": 1.6 }, "incompatible_materials": ["stainless_steel"] },
+    "hydrogen_peroxide_30": { "name": "30% hydrogen peroxide", "classes": ["oxidizer", "peroxide", "aqueous"], "conc_M": { "H2O2": 9.8 }, "incompatible_materials": [] }
+  },
+  "incompatible_pairs": [
+    { "id": "acid_hypochlorite", "a": ["acid_strong", "acid_weak"], "b": ["hypochlorite"], "hazard": "releases chlorine gas" },
+    { "id": "strong_acid_strong_base", "a": ["acid_strong"], "b": ["base_strong"], "hazard": "violent neutralization exotherm in the mixer" },
+    { "id": "oxidizer_flammable", "a": ["oxidizer"], "b": ["flammable", "organic"], "hazard": "fire or runaway oxidation" }
+  ]
+}

@@ -12,6 +12,7 @@ for _p in (ROOT / "api", ROOT / "lakehouse"):
     if str(_p) not in _sys.path:
         _sys.path.insert(0, str(_p))
 
+import json
 import os
 import socket
 import subprocess
@@ -116,3 +117,56 @@ def test_every_part_can_crash_mid_campaign_without_changing_the_result(stack, tm
     reference(9, 12, "hybrid", tmp_path / "ref.sqlite")
     lake_conftest.assert_gold_matches(stack.data / "lake", tmp_path / "ref.sqlite", expected_runs=14)
     no_duplicates(stack.data / "lake")
+
+
+def test_a_manual_job_runs_once_and_matches_the_single_process_pipeline(stack, tmp_path):
+    import sqlite3
+    cond = {"T": 80, "tau": 12, "ratio": 3, "cat": 2}
+    r = stack.http.post("/jobs", json={"conditions": cond, "plant_seed": 5}, headers={"X-Tenant": "lab-a"})
+    assert r.status_code == 202
+    cid = r.json()["campaign_id"]
+    t0 = time.time()
+    while True:
+        v = stack.http.get(f"/campaigns/{cid}", headers={"X-Tenant": "lab-a"})
+        if v.status_code == 200 and v.json()["status"] == "completed" and v.json()["runs_total"] >= 1:
+            v = v.json()
+            break
+        assert time.time() - t0 < 60
+        time.sleep(0.3)
+    subprocess.run(["node", str(ROOT / "scripts" / "reference_run.mjs"), "manual", json.dumps(cond), "5", str(tmp_path / "ref.sqlite")],
+                   check=True, capture_output=True)
+    ref = sqlite3.connect(tmp_path / "ref.sqlite").execute("""
+        SELECT r.status, m.conv_gc, m.etcl_ratio,
+               (SELECT hash FROM run_artifacts WHERE run_id = r.id AND kind = 'gc_peak_table'),
+               (SELECT count(*) FROM telemetry WHERE run_id = r.id)
+        FROM runs r JOIN measurements m ON m.run_id = r.id ORDER BY r.id""").fetchall()
+    got = [(x["status"], x["conv_gc"], x["etcl_ratio"]) for x in v["runs"]]
+    assert got == [row[:3] for row in ref]
+    run = stack.http.get(f"/runs/{v['runs'][0]['run_id']}", headers={"X-Tenant": "lab-a"}).json()
+    assert (run["peaks_sha256"], run["telemetry_readings"]) == ref[0][3:]
+    assert run["optimizer"] == "manual" and run["T_C"] == 80
+
+
+def test_the_rig_interlock_refuses_a_forged_unsafe_command(stack):
+    """Bypass the API and the planner: write an unsafe command straight onto the rig's queue."""
+    from confluent_kafka import Producer
+    run_id = "forged-d001-a1"
+    env = {"topic": "lab.run_request", "key": run_id, "offset": 1, "event_time": "2027-01-04T09:00:00Z", "produced_at_ms": time.time() * 1000,
+           "payload": {"campaign_id": "forged", "seed": 1, "epoch_ms": 0, "decision_id": "forged-d001", "command_id": "forged-d001-cmd",
+                       "run_id": run_id, "attempt": 1, "conditions": {"T": 160, "tau": 10, "ratio": 2, "cat": 2}, "fault": None}}
+    p = Producer({"bootstrap.servers": BOOTSTRAP})
+    p.produce(stack.prefix + "lab.run_request", key=run_id.encode(), value=json.dumps(env).encode())
+    p.flush(10)
+    from labtwin_lake.query import connect
+    t0 = time.time()
+    while time.time() - t0 < 30:
+        if (stack.data / "lake" / "silver" / "runs").exists():
+            con = connect(stack.data / "lake")
+            row = con.execute("SELECT status, detail FROM runs WHERE run_id = ?", [run_id]).fetchone()
+            if row:
+                assert row[0] == "rejected" and "BOILING" in row[1] and "T_RANGE" in row[1]
+                tel = con.execute("SELECT count(*) FROM telemetry WHERE run_id = ?", [run_id]).fetchone()[0] if (stack.data / "lake" / "silver" / "telemetry").exists() else 0
+                assert tel == 0                                  # the pumps never started
+                return
+        time.sleep(0.3)
+    raise AssertionError("no verdict from the rig")

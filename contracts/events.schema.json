@@ -264,6 +264,21 @@
          "hybrid",
          "random"
         ]
+       },
+       "kind": {
+        "enum": [
+         "campaign",
+         "manual"
+        ]
+       },
+       "tenant": {
+        "type": "string"
+       },
+       "conditions": {
+        "type": "object"
+       },
+       "reagents": {
+        "type": "object"
        }
       }
      }

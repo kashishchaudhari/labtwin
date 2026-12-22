@@ -18,12 +18,16 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Response
-from fastapi.responses import PlainTextResponse
-from pydantic import BaseModel, Field
+import uuid
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Response
+from fastapi.responses import JSONResponse, PlainTextResponse
+from pydantic import BaseModel, ConfigDict, Field
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lakehouse"))
 from labtwin_lake.query import connect  # noqa: E402
+
+from .safety import REAGENTS, SAFETY, STANDARD_REAGENTS, validate_job  # noqa: E402
 
 # Must match DEFAULT_SPEC in src/twin/planner.js; campaign ids hash it (tested).
 DEFAULT_SPEC = {"target": 0.6, "tol": 0.015, "maxEtCl": 0.005}
@@ -46,6 +50,8 @@ class Settings:
         self.prefix = os.environ.get("TOPIC_PREFIX", "")
         self.lake = Path(os.environ.get("LAKE_DIR", "lake"))
         self.artifacts = Path(os.environ.get("ARTIFACT_DIR", "artifacts"))
+        # "tenant:key,tenant:key". Unset = open development mode (tenant from X-Tenant, default "dev").
+        self.api_keys = {k: t for t, k in (pair.split(":", 1) for pair in os.environ.get("LABTWIN_API_KEYS", "").split(",") if ":" in pair)}
 
 
 class KafkaPublisher:
@@ -71,11 +77,37 @@ class KafkaPublisher:
             return False
 
 
-class CampaignRequest(BaseModel):
+class Strict(BaseModel):
+    # unknown fields, strings for numbers, NaN and infinity are all refused
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+
+
+class Reagents(Strict):
+    A: str = Field("acetic_acid", description="stock on pump A (see GET /safety for the registry)")
+    B: str = Field("ethanol", description="stock on pump B")
+    C: str = Field("hcl_ethanol_1p25M", description="stock on pump C (catalyst)")
+
+
+class Conditions(Strict):
+    T: float = Field(description="reactor temperature, degC")
+    tau: float = Field(description="residence time, min")
+    ratio: float = Field(description="ethanol : acetic acid molar ratio")
+    cat: float = Field(description="HCl, mol% of acetic acid")
+
+
+class CampaignRequest(Strict):
     seed: int = Field(ge=0, le=1_000_000, description="seeds the simulated plant; also names the campaign")
     decisions: int = Field(10, ge=1, le=40, description="experiments the optimizer may choose")
     fault_rate: float = Field(0.3, ge=0, le=1, description="chance of an injected instrument fault per decision")
     optimizer: Literal["twin", "gp", "hybrid", "random"] = "twin"
+    reagents: Reagents = Reagents()
+
+
+class JobRequest(Strict):
+    """One experiment at conditions you choose."""
+    conditions: Conditions
+    reagents: Reagents = Reagents()
+    plant_seed: int = Field(1, ge=0, le=1_000_000, description="seeds the simulated plant's noise")
 
 
 def create_app(settings: Settings | None = None, publisher=None) -> FastAPI:
@@ -83,6 +115,27 @@ def create_app(settings: Settings | None = None, publisher=None) -> FastAPI:
     app = FastAPI(title="LabTwin API", version="0.4.0",
                   description="Start closed-loop campaigns on the LabTwin pipeline and query results with full lineage.")
     state = {"publisher": publisher, "pending": {}}
+
+    def tenant(authorization: str | None = Header(None), x_tenant: str | None = Header(None)) -> str:
+        if settings.api_keys:
+            key = (authorization or "").removeprefix("Bearer ").strip()
+            if key not in settings.api_keys:
+                raise HTTPException(401, "missing or unknown API key", headers={"WWW-Authenticate": "Bearer"})
+            return settings.api_keys[key]
+        return x_tenant or "dev"
+
+    def refuse(res):
+        return JSONResponse(status_code=422, content={"detail": {
+            "message": "rejected by the safety envelope; nothing was queued",
+            "envelope_version": res["envelope_version"], "violations": res["violations"]}})
+
+    def enqueue(cid, payload, publisher):
+        now = datetime.now(timezone.utc)
+        env = {"topic": "lab.campaign", "key": cid, "offset": int(time.time() * 1000),
+               "event_time": now.isoformat().replace("+00:00", "Z"), "produced_at_ms": now.timestamp() * 1000,
+               "payload": {"campaign_id": cid, "request_id": f"req-{uuid.uuid4().hex[:12]}", **payload}}
+        publisher.publish(env)
+        state["pending"][cid] = payload
 
     def pub():
         if state["publisher"] is None:
@@ -99,6 +152,15 @@ def create_app(settings: Settings | None = None, publisher=None) -> FastAPI:
         cur = con.execute(sql, list(params))
         cols = [d[0] for d in cur.description]
         return [dict(zip(cols, (v.isoformat() if isinstance(v, datetime) else v for v in r))) for r in cur.fetchall()]
+
+    def owner(con, cid):
+        if cid in state["pending"]:
+            return state["pending"][cid].get("tenant")
+        if has(con, "campaign_requests"):
+            r = con.execute("SELECT tenant FROM campaign_requests WHERE key = ?", [cid]).fetchone()
+            if r:
+                return r[0]
+        return None
 
     def campaign_view(con, cid):
         requested = rows(con, "SELECT * FROM campaign_requests WHERE key = ?", [cid]) if has(con, "campaign_requests") else []
@@ -117,6 +179,7 @@ def create_app(settings: Settings | None = None, publisher=None) -> FastAPI:
         req = requested[0] if requested else state["pending"].get(cid, {})
         return {
             "campaign_id": cid, "status": status, "detail": final.get("detail") if final else None,
+            "kind": req.get("kind") or "campaign", "tenant": req.get("tenant"),
             "request": {k: req.get(k) for k in ("seed", "decisions", "fault_rate", "optimizer")},
             "decisions_done": max((r["decision_seq"] for r in runs), default=0),
             "runs_total": len(runs), "accepted": sum(r["status"] == "accepted" for r in runs),
@@ -128,23 +191,44 @@ def create_app(settings: Settings | None = None, publisher=None) -> FastAPI:
                      for r in runs],
         }
 
-    @app.post("/campaigns", status_code=202, summary="Start a campaign")
-    def start_campaign(req: CampaignRequest, response: Response, publisher=Depends(pub)):
+    @app.get("/safety", summary="The safety envelope and reagent registry every job is checked against")
+    def safety():
+        return {"envelope": SAFETY, "reagents": REAGENTS, "standard_reagents": STANDARD_REAGENTS}
+
+    @app.post("/validate", summary="Dry-run a job against the safety envelope (nothing is queued)")
+    def validate(job: JobRequest, who: str = Depends(tenant)):
+        return validate_job(job.conditions.model_dump(), job.reagents.model_dump())
+
+    @app.post("/jobs", status_code=202, summary="Queue one experiment at the conditions you choose",
+              responses={422: {"description": "schema error, or the job violates the safety envelope"}})
+    def start_job(job: JobRequest, response: Response, who: str = Depends(tenant), publisher=Depends(pub)):
+        res = validate_job(job.conditions.model_dump(), job.reagents.model_dump())
+        if not res["ok"]:
+            return refuse(res)
+        cid = f"job{uuid.uuid4().hex[:10]}"
+        enqueue(cid, {"kind": "manual", "tenant": who, "seed": job.plant_seed, "decisions": 1, "fault_rate": 0.0,
+                      "optimizer": "twin", "conditions": job.conditions.model_dump(), "reagents": job.reagents.model_dump()}, publisher)
+        response.headers["Location"] = f"/campaigns/{cid}"
+        return {"campaign_id": cid, "status": "queued", "status_url": f"/campaigns/{cid}", "safety": res["derived"]}
+
+    @app.post("/campaigns", status_code=202, summary="Start a closed-loop campaign",
+              responses={409: {"description": "campaign exists"}, 422: {"description": "schema or safety violation"}})
+    def start_campaign(req: CampaignRequest, response: Response, who: str = Depends(tenant), publisher=Depends(pub)):
+        # The optimizers' search box is checked against the envelope by the tests; here the
+        # reagent set is checked, using the standard first run as the probe.
+        res = validate_job({"T": 60, "tau": 10, "ratio": 2, "cat": 2}, req.reagents.model_dump())
+        if not res["ok"]:
+            return refuse(res)
         cid = campaign_id(req.seed)
         con = lake()
         if cid in state["pending"] or campaign_view(con, cid) is not None:
             raise HTTPException(409, f"campaign {cid} already exists; use another seed")
-        now = datetime.now(timezone.utc)
-        env = {"topic": "lab.campaign", "key": cid, "offset": int(time.time() * 1000),
-               "event_time": now.isoformat().replace("+00:00", "Z"), "produced_at_ms": now.timestamp() * 1000,
-               "payload": {"campaign_id": cid, "request_id": f"req-{int(now.timestamp() * 1000)}", **req.model_dump()}}
-        publisher.publish(env)
-        state["pending"][cid] = req.model_dump()
+        enqueue(cid, {"kind": "campaign", "tenant": who, **req.model_dump()}, publisher)
         response.headers["Location"] = f"/campaigns/{cid}"
         return {"campaign_id": cid, "status": "queued", "status_url": f"/campaigns/{cid}"}
 
-    @app.get("/campaigns", summary="List campaigns")
-    def list_campaigns():
+    @app.get("/campaigns", summary="List your campaigns and jobs")
+    def list_campaigns(who: str = Depends(tenant)):
         con = lake()
         ids = set(state["pending"])
         for view, col in (("campaign_requests", "key"), ("run_summary", "campaign_id")):
@@ -152,14 +236,17 @@ def create_app(settings: Settings | None = None, publisher=None) -> FastAPI:
                 ids |= {r[0] for r in con.execute(f"SELECT DISTINCT {col} FROM {view}").fetchall()}
         out = []
         for cid in sorted(ids):
+            if owner(con, cid) not in (who, None):
+                continue
             v = campaign_view(con, cid)
             out.append({k: v[k] for k in ("campaign_id", "status") } | {"runs_total": len(v["runs"])})
         return out
 
     @app.get("/campaigns/{cid}", summary="Campaign status, runs and best in-spec result")
-    def get_campaign(cid: str):
-        v = campaign_view(lake(), cid)
-        if v is None:
+    def get_campaign(cid: str, who: str = Depends(tenant)):
+        con = lake()
+        v = campaign_view(con, cid)
+        if v is None or owner(con, cid) not in (who, None):
             raise HTTPException(404, f"no campaign {cid}")
         return v
 

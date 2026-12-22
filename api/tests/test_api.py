@@ -104,3 +104,68 @@ def test_quality_and_health(client):
     assert sum(d["runs"] for d in q["daily_quality"]) == 12
     assert client.get("/health").json()["broker"] == "ok"
     assert client.get("/openapi.json").json()["info"]["title"] == "LabTwin API"
+
+
+# ---------- API & validation layer ----------
+
+GOOD = {"conditions": {"T": 80, "tau": 12, "ratio": 3, "cat": 2}}
+
+
+def test_validate_reports_margins_without_queuing(client):
+    before = len(client.publisher.sent)
+    r = client.post("/validate", json=GOOD).json()
+    assert r["ok"] and r["derived"]["predicted_pressure_bar_g"] < 10 and 0 < r["derived"]["boiling_margin"] < 1
+    bad = client.post("/validate", json={"conditions": {"T": 150, "tau": 10, "ratio": 2, "cat": 2}}).json()
+    assert not bad["ok"] and {v["code"] for v in bad["violations"]} == {"T_RANGE", "BOILING"}
+    assert len(client.publisher.sent) == before
+
+
+def test_unsafe_jobs_never_reach_the_queue(client):
+    before = len(client.publisher.sent)
+    cases = [
+        {"conditions": {"T": 150, "tau": 10, "ratio": 2, "cat": 2}},                                   # boils
+        {"conditions": {"T": 60, "tau": 0.5, "ratio": 2, "cat": 2}},                                   # pumps can't deliver
+        {"conditions": {"T": 25, "tau": 10, "ratio": 2, "cat": 2}, "reagents": {"B": "sodium_hypochlorite"}},  # chlorine gas
+        {"conditions": {"T": 25, "tau": 10, "ratio": 2, "cat": 2}, "reagents": {"C": "sulfuric_acid_conc"}},   # attacks PEEK
+    ]
+    for job in cases:
+        r = client.post("/jobs", json=job)
+        assert r.status_code == 422 and r.json()["detail"]["violations"], job
+        assert "nothing was queued" in r.json()["detail"]["message"]
+    assert len(client.publisher.sent) == before
+
+
+def test_schemas_are_strict(client):
+    assert client.post("/jobs", json={"conditions": {"T": "80", "tau": 12, "ratio": 3, "cat": 2}}).status_code == 422   # string number
+    assert client.post("/jobs", json={**GOOD, "priority": "high"}).status_code == 422                                  # unknown field
+    assert client.post("/jobs", json={"conditions": {"T": 80, "tau": 12, "ratio": 3}}).status_code == 422             # missing field
+    assert client.post("/campaigns", json={"seed": 44, "reagents": {"B": "methanol"}}).status_code == 422               # no validated model
+
+
+def test_a_safe_job_is_queued_with_its_safety_margins(client):
+    r = client.post("/jobs", json=GOOD, headers={"X-Tenant": "lab-a"})
+    assert r.status_code == 202 and r.json()["safety"]["predicted_pressure_bar_g"] > 6.8
+    env = client.publisher.sent[-1]
+    assert env["payload"]["kind"] == "manual" and env["payload"]["tenant"] == "lab-a"
+    assert env["payload"]["conditions"] == GOOD["conditions"]
+    assert client.get(r.json()["status_url"], headers={"X-Tenant": "lab-a"}).json()["status"] == "queued"
+    assert client.get(r.json()["status_url"], headers={"X-Tenant": "lab-b"}).status_code == 404     # other tenants can't see it
+
+
+def test_api_keys_map_to_tenants(tmp_path):
+    s = Settings()
+    s.lake, s.artifacts = tmp_path, tmp_path
+    s.api_keys = {"key-a": "lab-a", "key-b": "lab-b"}
+    pub = FakePublisher()
+    c = TestClient(create_app(s, pub))
+    assert c.post("/jobs", json=GOOD).status_code == 401
+    assert c.post("/jobs", json=GOOD, headers={"Authorization": "Bearer nope"}).status_code == 401
+    r = c.post("/jobs", json=GOOD, headers={"Authorization": "Bearer key-a"})
+    assert r.status_code == 202 and pub.sent[-1]["payload"]["tenant"] == "lab-a"
+    assert [x["campaign_id"] for x in c.get("/campaigns", headers={"Authorization": "Bearer key-b"}).json()] == []
+    assert len(c.get("/campaigns", headers={"Authorization": "Bearer key-a"}).json()) == 1
+
+
+def test_the_envelope_is_published(client):
+    s = client.get("/safety").json()
+    assert s["envelope"]["rig"]["rated_pressure_bar_g"] == 10.0 and "sodium_hypochlorite" in s["reagents"]["reagents"]
