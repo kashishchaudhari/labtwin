@@ -217,5 +217,17 @@ def test_tenants_share_the_single_rig_fairly_and_runs_never_overlap(stack, tmp_p
     seq = [(d["device"], d["state"]) for d in log if d["device"] in ("sample_valve", "diverter_valve")]
     assert seq == [("diverter_valve", "waste"), ("sample_valve", "load"), ("diverter_valve", "collect"),
                    ("sample_valve", "inject"), ("sample_valve", "load"), ("diverter_valve", "waste")]
+    # high-frequency spectra and the asynchronous chromatogram arrived and were aligned
+    lin = stack.http.get(f"/runs/{run}/lineage", headers=hdr).json()
+    assert lin["streams"]["ftir_spectra"] == 4 * (lin["telemetry_readings"] // 6 - 1) and lin["streams"]["chromatogram"]["trace_points"] > 100
+    sp = stack.http.get(f"/runs/{run}/spectra?every=10", headers=hdr).json()
+    assert len(sp["axis_cm1"]) == 126 and all(len(f["absorbance"]) == 126 for f in sp["frames"])
+    ingest = {c["id"]: c for c in lin["quality"]["checks"] if c["id"] in ("spectra_complete", "ir_cell_signal", "gc_timing", "ir_gc_aligned")}
+    assert len(ingest) == 4 and abs(ingest["gc_timing"]["alignment"]["gc_clock_skew_s"]) < 2
+    clean = con.execute("""SELECT count(*) FROM quality q JOIN runs r ON r.run_id = q.key
+                           WHERE r.injected_fault IS NULL AND r.status <> 'rejected'""").fetchone()[0]
+    flagged = con.execute("""SELECT q.key, q.failed_checks FROM quality q JOIN runs r ON r.run_id = q.key
+                             WHERE r.injected_fault IS NULL AND regexp_matches(q.failed_checks, 'spectra_complete|ir_cell_signal|gc_timing|ir_gc_aligned')""").fetchall()
+    assert clean > 5 and flagged == []              # no ingestion false alarms on clean runs
     hist = stack.http.get(f"/runs/{run}/history", headers=hdr).json()
     assert hist["legal"] and [t["to"] for t in hist["transitions"]][:4] == ["requested", "scheduled", "running", "measured"]

@@ -47,6 +47,8 @@ SIMPLE_TABLES = {
     "lab.campaign_status": "campaign_status",
     "lab.state": "state_transitions",
     "rig.device": "device_events",
+    "rig.spectrum": "spectra",
+    "rig.chromatogram": "chromatograms",
 }
 
 
@@ -293,6 +295,12 @@ def flatten(topic: str, p: dict) -> dict:
         sp = p.get("setpoint")
         return {"device": p["device"], "state": p["state"], "setpoint": float(sp) if sp is not None else None,
                 "unit": p.get("unit"), "t_min": float(p["t_min"])}
+    if topic == "rig.spectrum":
+        return {"seq": p["seq"], "t_min": float(p["t_min"]), "absorbance": [float(x) for x in p["absorbance"]]}
+    if topic == "rig.chromatogram":
+        return {"injected_at_min": float(p["injected_at_min"]), "completed_at_min": float(p["completed_at_min"]),
+                "gc_clock_injected_at": p["gc_clock_injected_at"], "conv_gc": p["quant"].get("X"),
+                "areas_json": json.dumps(p["areas"]), "trace_points": len(p.get("trace") or [])}
     if topic == "lab.campaign_status":
         return {k: p.get(k) for k in ("status", "decisions_done", "runs", "detail")}
     return {}

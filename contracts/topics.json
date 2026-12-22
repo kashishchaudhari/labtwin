@@ -37,6 +37,12 @@
     },
     "rig.device": {
       "partitions": 1
+    },
+    "rig.spectrum": {
+      "partitions": 3
+    },
+    "rig.chromatogram": {
+      "partitions": 1
     }
   },
   "internal": {

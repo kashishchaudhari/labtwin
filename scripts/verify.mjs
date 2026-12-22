@@ -14,7 +14,10 @@ import { FAULTS } from '../src/twin/plant.js';
 import { GP, normCdf } from '../src/optimizers/gp.js';
 import { OPTIMIZERS } from '../src/optimizers/index.js';
 import { step as campaignStep } from '../src/twin/campaign.js';
-import { flowsFeasible } from '../src/twin/chemistry.js';
+import { flowsFeasible, REACTOR, PUMP_LIMITS, STOCKS } from '../src/twin/chemistry.js';
+import { spectralFrames, chromatogram } from '../src/twin/spectra.js';
+import { ingestChecks } from '../src/pipeline/ingest.js';
+import { validateJob, SAFETY, REAGENTS } from '../src/safety/envelope.js';
 
 let fails = 0;
 const check = (name, ok, detail) => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  ${detail}`); if (!ok) fails++; };
@@ -188,6 +191,52 @@ const newPipeline = async (seed, opts = {}) => {
     }
     check(`Optimizer ${k}: feasible, no repeats`, ok, `6 proposals within pump limits and all distinct`);
   }
+}
+
+// 13. Spectral stream and asynchronous GC: ingestion checks flag sensor faults, not clean runs
+{
+  const start = '2027-01-04T09:00:00Z';
+  const tally = {};
+  for (const fault of [null, 'bubble', 'irDrift']) {
+    tally[fault] = { spectra_complete: 0, ir_cell_signal: 0, gc_timing: 0, ir_gc_aligned: 0 };
+    for (let seed = 1; seed <= 20; seed++) {
+      const plant = new SimulatedPlant(seed);
+      const res = await plant.run({ T: 40 + seed * 3, tau: 2 + seed, ratio: 1 + (seed % 5), cat: 0.5 + (seed % 4) }, { faults: fault ? { [fault]: true } : {} });
+      const frames = spectralFrames(res, { runId: `v${seed}`, fault });
+      const chrom = chromatogram(res, { runId: `v${seed}`, startIso: start });
+      for (const c of ingestChecks({ frames, expectedFrames: frames.length, chrom, startIso: start, steadyAt: res.t_ss, gcConversion: res.gc.quant.X })) tally[fault][c.id] += !c.passed;
+    }
+  }
+  const clean = Object.values(tally.null).reduce((a, b) => a + b, 0);
+  check('Ingestion checks on 20 clean runs', clean === 0, `${clean} false flags across ${Object.keys(tally.null).length} checks`);
+  check('Gas bubble in the IR cell flagged from the spectra', tally.bubble.ir_cell_signal === 20, `${tally.bubble.ir_cell_signal}/20`);
+  check('Fouled IR probe flagged at the aligned GC sample', tally.irDrift.ir_gc_aligned >= 16, `${tally.irDrift.ir_gc_aligned}/20 (the fit-residual check catches the rest)`);
+  const plant = new SimulatedPlant(3);
+  const res = await plant.run({ T: 70, tau: 10, ratio: 2, cat: 2 });
+  const frames = spectralFrames(res, { runId: 'skew' });
+  const chrom = chromatogram(res, { runId: 'skew', startIso: start });
+  const skewed = { ...chrom, gc_clock_injected_at: new Date(Date.parse(chrom.gc_clock_injected_at) + 30000).toISOString() };
+  const late = ingestChecks({ frames: frames.filter((f) => f.seq !== 50), expectedFrames: frames.length, chrom: skewed, startIso: start, steadyAt: res.t_ss, gcConversion: res.gc.quant.X });
+  const byId = Object.fromEntries(late.map((c) => [c.id, c]));
+  check('A dropped spectrum and a 30 s GC clock skew are both flagged', !byId.spectra_complete.passed && !byId.gc_timing.passed && Math.abs(byId.gc_timing.alignment.gc_clock_skew_s - 30) < 2,
+    `skew measured ${byId.gc_timing.alignment.gc_clock_skew_s.toFixed(1)} s; alignment still uses the rig trigger`);
+}
+// 14. Safety envelope matches the rig the simulator models, and covers the optimizers' search box
+{
+  const same = SAFETY.rig.reactor_volume_mL === REACTOR.volume_mL && Math.abs(SAFETY.rig.back_pressure_regulator_bar_g - REACTOR.bpr_psi * 0.0689476) < 0.01 &&
+    SAFETY.rig.pump_flow_mL_min[0] === PUMP_LIMITS.min && SAFETY.rig.pump_flow_mL_min[1] === PUMP_LIMITS.max &&
+    REAGENTS.reagents.acetic_acid.conc_M.AcOH === STOCKS.A.AcOH && REAGENTS.reagents.ethanol.conc_M.EtOH === STOCKS.B.EtOH &&
+    REAGENTS.reagents.hcl_ethanol_1p25M.conc_M.HCl === STOCKS.C.HCl && REAGENTS.reagents.hcl_ethanol_1p25M.conc_M.EtOH === STOCKS.C.EtOH;
+  let unsafe = 0, n = 0;
+  const rng = mulberry32(9);
+  for (let i = 0; i < 2000; i++) {
+    const c = Object.fromEntries(Object.entries(BOUNDS).map(([k, [lo, hi]]) => [k, lo + rng() * (hi - lo)]));
+    if (!flowsFeasible(flowsFromConditions(c))) continue; // the optimizers never propose these
+    n++;
+    unsafe += !validateJob({ conditions: c }).ok;
+  }
+  check('Safety contract matches the simulated rig', same, 'volume, back pressure, pump range and stock concentrations agree');
+  check('Every condition the optimizers can propose is inside the envelope', unsafe === 0, `${n} random pump-feasible conditions from the search box, ${unsafe} unsafe`);
 }
 
 console.log(fails ? `\n${fails} check(s) failed` : '\nAll checks passed');

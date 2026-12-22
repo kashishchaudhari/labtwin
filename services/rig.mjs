@@ -2,12 +2,14 @@
 // streams what its sensors, devices and instruments produce. Swap SimulatedPlant for a
 // HardwarePlant to drive real pumps.
 //   in: rig.dispatch
-//   out: rig.telemetry, rig.device, rig.raw, lab.state (scheduled -> running -> measured | rejected),
+//   out: rig.telemetry, rig.device, rig.spectrum (FTIR, 4 spectra per telemetry tick),
+//        rig.chromatogram (GC, with its own clock), rig.raw, lab.state (scheduled -> running -> measured | rejected),
 //        lab.run (only when the interlock refuses a command)
 import { startService } from './runtime.mjs';
 import { SimulatedPlant } from '../src/twin/plant.js';
 import { validateJob } from '../src/safety/envelope.js';
 import { transition } from '../src/orchestration/state.js';
+import { spectralFrames, chromatogram } from '../src/twin/spectra.js';
 
 // Commanded device states over a run: what the control software told each device to do.
 function deviceLog(res, cond) {
@@ -62,10 +64,14 @@ await startService({
     res.telemetry.forEach((e, i) =>
       bus.publish('rig.telemetry', p.run_id, at(res.startClock + e.t), { seq: i, t_min: e.t, channel: e.channel, value: e.value }),
     );
+    const frames = spectralFrames(res, { runId: p.run_id, fault: p.fault ?? null });
+    for (const f of frames) bus.publish('rig.spectrum', p.run_id, at(res.startClock + f.t_min), f);
+    const chrom = chromatogram(res, { runId: p.run_id, startIso: at(res.startClock) });
+    bus.publish('rig.chromatogram', p.run_id, at(res.startClock + chrom.completed_at_min), chrom);
     bus.publish('rig.raw', p.run_id, at(res.rigMinutes), {
       ...p, // ids, conditions, fault, epoch, tenant
-      flows_set: res.flowsSet, ir: res.ir, gc: res.gc, t_ss: res.t_ss,
-      start_clock: res.startClock, rig_minutes: res.rigMinutes, telemetry_count: res.telemetry.length,
+      flows_set: res.flowsSet, ir: res.ir, t_ss: res.t_ss, start_clock: res.startClock, rig_minutes: res.rigMinutes,
+      telemetry_count: res.telemetry.length, spectrum_count: frames.length,
     });
     transition(bus, { ...st, from: 'running', to: 'measured', eventTime: at(res.rigMinutes) });
     return !replay;

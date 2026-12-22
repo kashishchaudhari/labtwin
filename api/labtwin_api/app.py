@@ -275,6 +275,8 @@ def create_app(settings: Settings | None = None, publisher=None) -> FastAPI:
         steady = one("steady", "SELECT * FROM steady WHERE key = ?", [run_id])
         n_tel = con.execute("SELECT count(*) FROM telemetry WHERE run_id = ?", [run_id]).fetchone()[0] if has(con, "telemetry") else 0
         devices = rows(con, "SELECT device, state, setpoint, unit, t_min FROM device_events WHERE key = ? ORDER BY t_min, device", [run_id]) if has(con, "device_events") else []
+        chrom = one("chromatograms", "SELECT injected_at_min, completed_at_min, gc_clock_injected_at, trace_points FROM chromatograms WHERE key = ?", [run_id])
+        n_spec = con.execute("SELECT count(*) FROM spectra WHERE key = ?", [run_id]).fetchone()[0] if has(con, "spectra") else 0
         artifacts = {k: {"sha256": inst[k], "media_type": t, "url": f"/artifacts/{inst[k]}"} for k, t in ARTIFACT_TYPES.items()} if inst else {}
         return {
             "run_id": run_id, "status": run["status"], "attempt": run["attempt"], "injected_fault": run["injected_fault"],
@@ -283,12 +285,26 @@ def create_app(settings: Settings | None = None, publisher=None) -> FastAPI:
             "command": command and {k: command[k] for k in ("command_id", "q_a_ml_min", "q_b_ml_min", "q_c_ml_min", "t_set_c")},
             "telemetry_readings": n_tel,
             "device_log": devices,
+            "streams": {"ftir_spectra": n_spec, "chromatogram": chrom},
             "steady_state": steady and {"steady_at_min": steady["steady_at_min"], "spikes_removed": steady["spikes_removed"]},
             "raw_files": artifacts,
             "quality": quality and {"status": quality["status"], "checks": json.loads(quality["checks_json"])},
             "measurement": meas and {k: meas[k] for k in ("conv_gc", "conv_ir", "etcl_ratio", "etoac_mmol_h", "used_for_learning")}
                            | {"derived_from": meas["derived_from"].split(",")},
         }
+
+    @app.get("/runs/{run_id}/spectra", summary="The run's inline FTIR stream (absorbance vs wavenumber)")
+    def spectra(run_id: str, every: int = 1, who: str = Depends(tenant)):
+        con = lake()
+        if every < 1:
+            raise HTTPException(422, "every must be >= 1")
+        if not has(con, "spectra"):
+            raise HTTPException(404, f"no spectra for run {run_id}")
+        fr = rows(con, "SELECT seq, t_min, absorbance FROM spectra WHERE key = ? ORDER BY seq", [run_id])
+        if not fr:
+            raise HTTPException(404, f"no spectra for run {run_id}")
+        axis = list(range(1600, 1852, 2))
+        return {"run_id": run_id, "axis_cm1": axis, "frames_total": len(fr), "frames": fr[::every]}
 
     def history(con, entity, key):
         if not has(con, "state_transitions"):

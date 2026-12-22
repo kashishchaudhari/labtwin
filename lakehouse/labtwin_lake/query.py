@@ -18,6 +18,8 @@ SILVER_KEYS = {
     "campaign_status": "key, status",
     "state_transitions": "key, to_state",
     "device_events": "key, device, t_min, state",
+    "spectra": "key, seq",
+    "chromatograms": "key",
 }
 
 

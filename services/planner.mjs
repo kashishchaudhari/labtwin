@@ -1,7 +1,7 @@
 // Planner service: owns each campaign's twin and optimizer. Starts campaigns, learns
 // from runs that passed the gate, decides the next experiment, and asks for one retry
 // when a run is quarantined.
-//   in: lab.campaign, lab.run, rig.raw
+//   in: lab.campaign, lab.run, rig.raw, rig.chromatogram
 //   out: lab.decision, lab.command, lab.run_request, lab.campaign_status, lab.state
 import { startService } from './runtime.mjs';
 import { sha256, stableJson } from '../src/data/hash.js';
@@ -71,7 +71,7 @@ function status(c, s, bus, detail = null) {
 
 await startService({
   name: 'planner',
-  inputs: ['lab.campaign', 'lab.run', 'rig.raw'],
+  inputs: ['lab.campaign', 'lab.run', 'rig.raw', 'rig.chromatogram'],
   init: () => ({ campaigns: new Map(), pending: new Map() }),
   async handle(topic, env, { replay, state, bus, log }) {
     const p = env.payload;
@@ -98,14 +98,16 @@ await startService({
       return !replay;
     }
 
-    // lab.run (verdict) and rig.raw (the data to learn from) can arrive in either order
-    const item = state.pending.get(env.key) ?? { run: null, raw: null, live: false };
+    // the verdict (lab.run), the run record (rig.raw) and the GC result (rig.chromatogram)
+    // can arrive in any order
+    const item = state.pending.get(env.key) ?? { run: null, raw: null, chrom: null, live: false };
     state.pending.set(env.key, item);
     item.live ||= !replay;
     if (topic === 'lab.run') item.run = p;
+    else if (topic === 'rig.chromatogram') item.chrom = p;
     else item.raw = p;
-    const interlocked = item.run?.status === 'rejected'; // the rig refused it: no raw data will come
-    if (!item.run || (!item.raw && !interlocked)) return false;
+    const interlocked = item.run?.status === 'rejected'; // the rig refused it: no data will come
+    if (!item.run || ((!item.raw || !item.chrom) && !interlocked)) return false;
     state.pending.delete(env.key);
 
     const c = state.campaigns.get(item.run.campaign_id);
@@ -120,7 +122,8 @@ await startService({
     const accepted = item.run.status === 'accepted';
     if (accepted) {
       const r = item.raw;
-      c.twin.add({ cond: r.conditions, flowsSet: r.flows_set, ir: r.ir, gc: r.gc, t_ss: r.t_ss, startClock: r.start_clock, rigMinutes: r.rig_minutes });
+      const g = item.chrom;
+      c.twin.add({ cond: r.conditions, flowsSet: r.flows_set, ir: r.ir, gc: { areas: g.areas, trace: g.trace, quant: g.quant }, t_ss: r.t_ss, startClock: r.start_clock, rigMinutes: r.rig_minutes });
       c.twin.calibrate();
       c.nextPlan = c.optimizer.propose({ twin: c.twin, spec: c.spec, rng: c.rng });
     }

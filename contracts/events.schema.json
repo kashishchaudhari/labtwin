@@ -26,7 +26,9 @@
     "lab.campaign",
     "lab.campaign_status",
     "lab.state",
-    "rig.device"
+    "rig.device",
+    "rig.spectrum",
+    "rig.chromatogram"
    ]
   },
   "key": {
@@ -380,6 +382,84 @@
        "t_min": {
         "type": "number",
         "minimum": 0
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "topic": {
+      "const": "rig.spectrum"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "payload": {
+      "type": "object",
+      "required": [
+       "seq",
+       "t_min",
+       "absorbance"
+      ],
+      "properties": {
+       "seq": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "t_min": {
+        "type": "number",
+        "minimum": 0
+       },
+       "absorbance": {
+        "type": "array",
+        "minItems": 126,
+        "maxItems": 126,
+        "items": {
+         "type": "number",
+         "minimum": -1,
+         "maximum": 5
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "topic": {
+      "const": "rig.chromatogram"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "payload": {
+      "type": "object",
+      "required": [
+       "injected_at_min",
+       "completed_at_min",
+       "gc_clock_injected_at",
+       "areas",
+       "quant"
+      ],
+      "properties": {
+       "injected_at_min": {
+        "type": "number",
+        "minimum": 0
+       },
+       "completed_at_min": {
+        "type": "number",
+        "minimum": 0
+       },
+       "gc_clock_injected_at": {
+        "type": "string",
+        "format": "date-time"
        }
       }
      }
