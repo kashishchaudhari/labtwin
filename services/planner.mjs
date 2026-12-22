@@ -1,7 +1,8 @@
 // Planner service: owns each campaign's twin and optimizer. Starts campaigns, learns
 // from runs that passed the gate, decides the next experiment, and asks for one retry
 // when a run is quarantined.
-//   in: lab.campaign, lab.run, rig.raw   out: lab.decision, lab.command, lab.run_request, lab.campaign_status
+//   in: lab.campaign, lab.run, rig.raw
+//   out: lab.decision, lab.command, lab.run_request, lab.campaign_status, lab.state
 import { startService } from './runtime.mjs';
 import { sha256, stableJson } from '../src/data/hash.js';
 import { flowsFromConditions } from '../src/twin/chemistry.js';
@@ -11,6 +12,7 @@ import { mulberry32 } from '../src/twin/rng.js';
 import { DEFAULT_SPEC, START } from '../src/twin/planner.js';
 import { OPTIMIZERS } from '../src/optimizers/index.js';
 import { validateJob, STANDARD_REAGENTS } from '../src/safety/envelope.js';
+import { transition } from '../src/orchestration/state.js';
 
 const EPOCH_MS = Date.UTC(2027, 0, 4, 9, 0, 0); // same rig clock origin as the browser pipeline
 const FAULT_NAMES = Object.keys(FAULTS);
@@ -53,16 +55,18 @@ function decide(c, bus) {
 function requestRun(c, attempt, bus) {
   const { decisionId, commandId, cond, fault } = c.current;
   const runId = `${decisionId}-a${attempt}`;
-  bus.publish('lab.run_request', runId, new Date(EPOCH_MS + c.clock * 60000).toISOString(), {
+  const at = new Date(EPOCH_MS + c.clock * 60000).toISOString();
+  transition(bus, { entity: 'run', id: runId, from: 'none', to: 'requested', campaignId: c.id, tenant: c.tenant, eventTime: at, extra: { attempt } });
+  bus.publish('lab.run_request', runId, at, {
     campaign_id: c.id, seed: c.seed, epoch_ms: EPOCH_MS, decision_id: decisionId, command_id: commandId,
     run_id: runId, attempt, conditions: cond, fault: attempt === 1 ? fault : null, reagents: c.reagents, tenant: c.tenant,
   });
 }
 
 function status(c, s, bus, detail = null) {
-  bus.publish('lab.campaign_status', c.id, new Date(EPOCH_MS + c.clock * 60000).toISOString(), {
-    campaign_id: c.id, status: s, decisions_done: c.decisionSeq, runs: c.runs, detail,
-  });
+  const at = new Date(EPOCH_MS + c.clock * 60000).toISOString();
+  c.state = transition(bus, { entity: 'campaign', id: c.id, from: c.state, to: s, campaignId: c.id, tenant: c.tenant, eventTime: at, reason: detail });
+  bus.publish('lab.campaign_status', c.id, at, { campaign_id: c.id, status: s, decisions_done: c.decisionSeq, runs: c.runs, detail });
 }
 
 await startService({
@@ -84,10 +88,11 @@ await startService({
       }
       const c = {
         id, seed: p.seed, spec: DEFAULT_SPEC, decisions: manual ? 1 : p.decisions, faultRate: manual ? 0 : p.fault_rate, optimizer: OPTIMIZERS[p.optimizer],
-        manual: manual ? p.conditions : null, reagents: p.reagents ?? STANDARD_REAGENTS, tenant: p.tenant ?? null, done: false,
+        manual: manual ? p.conditions : null, reagents: p.reagents ?? STANDARD_REAGENTS, tenant: p.tenant ?? null, done: false, state: 'none',
         twin: new Twin(), rng: mulberry32(11), faultRng: mulberry32(p.seed + 99), decisionSeq: 0, runs: 0, clock: 0, nextPlan: null, current: null,
       };
       state.campaigns.set(id, c);
+      c.state = transition(bus, { entity: 'campaign', id, from: 'none', to: 'queued', campaignId: id, tenant: c.tenant, eventTime: env.event_time });
       status(c, 'running', bus);
       decide(c, bus);
       return !replay;

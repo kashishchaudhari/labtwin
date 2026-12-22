@@ -25,6 +25,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lakehouse"))
+from labtwin_lake.lifecycle import check_history  # noqa: E402
 from labtwin_lake.query import connect  # noqa: E402
 
 from .safety import REAGENTS, SAFETY, STANDARD_REAGENTS, validate_job  # noqa: E402
@@ -273,6 +274,7 @@ def create_app(settings: Settings | None = None, publisher=None) -> FastAPI:
         meas = one("measurements", "SELECT * FROM measurements WHERE key = ?", [run_id])
         steady = one("steady", "SELECT * FROM steady WHERE key = ?", [run_id])
         n_tel = con.execute("SELECT count(*) FROM telemetry WHERE run_id = ?", [run_id]).fetchone()[0] if has(con, "telemetry") else 0
+        devices = rows(con, "SELECT device, state, setpoint, unit, t_min FROM device_events WHERE key = ? ORDER BY t_min, device", [run_id]) if has(con, "device_events") else []
         artifacts = {k: {"sha256": inst[k], "media_type": t, "url": f"/artifacts/{inst[k]}"} for k, t in ARTIFACT_TYPES.items()} if inst else {}
         return {
             "run_id": run_id, "status": run["status"], "attempt": run["attempt"], "injected_fault": run["injected_fault"],
@@ -280,12 +282,55 @@ def create_app(settings: Settings | None = None, publisher=None) -> FastAPI:
             "decision": decision and {k: decision[k] for k in ("decision_id", "seq", "optimizer", "reason", "T_C", "tau_min", "ratio", "cat_mol_pct", "predicted_conversion")},
             "command": command and {k: command[k] for k in ("command_id", "q_a_ml_min", "q_b_ml_min", "q_c_ml_min", "t_set_c")},
             "telemetry_readings": n_tel,
+            "device_log": devices,
             "steady_state": steady and {"steady_at_min": steady["steady_at_min"], "spikes_removed": steady["spikes_removed"]},
             "raw_files": artifacts,
             "quality": quality and {"status": quality["status"], "checks": json.loads(quality["checks_json"])},
             "measurement": meas and {k: meas[k] for k in ("conv_gc", "conv_ir", "etcl_ratio", "etoac_mmol_h", "used_for_learning")}
                            | {"derived_from": meas["derived_from"].split(",")},
         }
+
+    def history(con, entity, key):
+        if not has(con, "state_transitions"):
+            return []
+        return rows(con, """SELECT from_state AS "from", to_state AS "to", at_ms, reason, queue_wait_ms, dispatch_seq
+                            FROM state_transitions WHERE entity = ? AND key = ? ORDER BY at_ms, topic_offset""", [entity, key])
+
+    @app.get("/runs/{run_id}/history", summary="The run's path through the state machine, checked against the contract")
+    def run_history(run_id: str, who: str = Depends(tenant)):
+        con = lake()
+        h = history(con, "run", run_id)
+        if not h:
+            raise HTTPException(404, f"no recorded history for run {run_id}")
+        cid = h and con.execute("SELECT campaign_id FROM state_transitions WHERE key = ? LIMIT 1", [run_id]).fetchone()[0]
+        if owner(con, cid) not in (who, None):
+            raise HTTPException(404, f"no recorded history for run {run_id}")
+        problems = check_history("run", [(x["from"], x["to"]) for x in h], require_terminal=False)
+        return {"run_id": run_id, "state": h[-1]["to"], "legal": not problems, "problems": problems, "transitions": h}
+
+    @app.get("/campaigns/{cid}/history", summary="The campaign's path through the state machine")
+    def campaign_history(cid: str, who: str = Depends(tenant)):
+        con = lake()
+        if owner(con, cid) not in (who, None):
+            raise HTTPException(404, f"no campaign {cid}")
+        h = history(con, "campaign", cid)
+        if not h:
+            raise HTTPException(404, f"no recorded history for campaign {cid}")
+        problems = check_history("campaign", [(x["from"], x["to"]) for x in h], require_terminal=False)
+        return {"campaign_id": cid, "state": h[-1]["to"], "legal": not problems, "problems": problems, "transitions": h}
+
+    @app.get("/queue", summary="The rig's queue: what is running and what is waiting, per tenant")
+    def queue(who: str = Depends(tenant)):
+        con = lake()
+        if not has(con, "run_lifecycle"):
+            return {"running": None, "waiting": []}
+        lc = rows(con, "SELECT * FROM run_lifecycle WHERE final_state IS NULL ORDER BY requested_ms")
+        mine = lambda r: r["tenant"] in (who, None)  # noqa: E731
+        running = next((r for r in lc if r["scheduled_ms"] is not None), None)
+        waiting = [r for r in lc if r["scheduled_ms"] is None]
+        return {"running": running if running and mine(running) else ({"run_id": "(another tenant)"} if running else None),
+                "waiting": [{"run_id": r["run_id"], "campaign_id": r["campaign_id"], "requested_ms": r["requested_ms"]} for r in waiting if mine(r)],
+                "waiting_other_tenants": sum(not mine(r) for r in waiting)}
 
     @app.get("/artifacts/{sha256}", summary="A raw instrument file, verified against its hash", response_class=PlainTextResponse)
     def artifact(sha256: str):

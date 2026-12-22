@@ -1,7 +1,7 @@
 // Quality-gate service: assembles each run from its telemetry stream and raw
 // instrument data, stores the raw files content-addressed, runs the 10 checks and
 // publishes the verdict.
-//   in: rig.telemetry, rig.raw   out: rig.steady, rig.instrument, lab.quality, lab.measurement, lab.run
+//   in: rig.telemetry, rig.raw   out: rig.steady, rig.instrument, lab.quality, lab.measurement, lab.run, lab.state
 import { mkdirSync, writeFileSync, renameSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { startService, config } from './runtime.mjs';
@@ -10,6 +10,7 @@ import { runChecks } from '../src/pipeline/quality.js';
 import { irToJcamp, gcTraceToCsv, gcPeakTable } from '../src/data/exports.js';
 import { sha256, stableJson } from '../src/data/hash.js';
 import { flowsFromConditions } from '../src/twin/chemistry.js';
+import { transition } from '../src/orchestration/state.js';
 
 const { artifactDir } = config();
 mkdirSync(artifactDir, { recursive: true });
@@ -48,6 +49,8 @@ async function finish(run, bus) {
     conv_gc: gq.X, conv_ir: raw.ir.quant.X, etcl_ratio: gq.etclRatio, etoac_mmol_h: gq.E * flows.Q * 60,
     used_for_learning: q.status === 'accepted', derived_from: [irHash, peakHash, gcHash],
   });
+  transition(bus, { entity: 'run', id: runId, from: 'measured', to: q.status, campaignId: raw.campaign_id, tenant: raw.tenant ?? null,
+    eventTime: at(raw.rig_minutes), reason: q.checks.filter((c) => !c.passed).map((c) => c.id).join(',') || null });
   bus.publish('lab.run', runId, at(raw.rig_minutes), {
     run_id: runId, campaign_id: raw.campaign_id, decision_id: raw.decision_id, attempt: raw.attempt, status: q.status,
     injected_fault: raw.fault, steady_at_min: stream.steadyAt, calibration_id: calibrationId,

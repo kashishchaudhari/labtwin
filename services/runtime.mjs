@@ -47,7 +47,7 @@ const once = (emitter, event) => new Promise((resolve, reject) => {
 
 /**
  * startService({ name, inputs, init, handle })
- *   handle(topic, env, { replay, state, bus }) -> truthy to publish what it put on `bus`
+ *   handle(topic, env, { replay, caughtUp, state, bus, log }) -> truthy to publish what it put on `bus`
  * Return true only if at least one input the output depends on is live (not replayed),
  * otherwise the output was already committed before the restart.
  */
@@ -106,8 +106,11 @@ export async function startService({ name, inputs, init = () => ({}), handle }) 
     const env = JSON.parse(m.value.toString());
     if (process.env.LABTWIN_DEBUG) log(`${replay ? 'replay' : 'live'} ${k}@${m.offset} ${env.key}`);
     out = [];
-    const publish = await handle(m.topic.slice(prefix.length), env, { replay, state, bus, log });
     consumed[k] = m.offset + 1;
+    // caught up = every input partition has been re-read up to its committed offset, so
+    // in-memory state now reflects everything this service had already acted on
+    const caughtUp = Object.entries(committed).every(([p, c]) => (consumed[p] ?? 0) >= c);
+    const publish = await handle(m.topic.slice(prefix.length), env, { replay, caughtUp, state, bus, log });
     replay ? stats.replayed++ : stats.live++;
     if (!publish || !out.length) return;
     await tx.begin();

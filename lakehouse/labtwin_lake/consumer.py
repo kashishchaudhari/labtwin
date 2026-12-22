@@ -45,6 +45,8 @@ SIMPLE_TABLES = {
     "lab.run": "runs",
     "lab.campaign": "campaign_requests",
     "lab.campaign_status": "campaign_status",
+    "lab.state": "state_transitions",
+    "rig.device": "device_events",
 }
 
 
@@ -283,6 +285,14 @@ def flatten(topic: str, p: dict) -> dict:
                 "kind": p.get("kind") or "campaign", "tenant": p.get("tenant"),
                 "conditions_json": json.dumps(p["conditions"]) if p.get("conditions") else None,
                 "reagents_json": json.dumps(p["reagents"]) if p.get("reagents") else None}
+    if topic == "lab.state":
+        return {"entity": p["entity"], "from_state": p["from"], "to_state": p["to"], "tenant": p.get("tenant"),
+                "at_ms": float(p["at_ms"]), "reason": p.get("reason"), "attempt": p.get("attempt"),
+                "queue_wait_ms": p.get("queue_wait_ms"), "dispatch_seq": p.get("dispatch_seq")}
+    if topic == "rig.device":
+        sp = p.get("setpoint")
+        return {"device": p["device"], "state": p["state"], "setpoint": float(sp) if sp is not None else None,
+                "unit": p.get("unit"), "t_min": float(p["t_min"])}
     if topic == "lab.campaign_status":
         return {k: p.get(k) for k in ("status", "decisions_done", "runs", "detail")}
     return {}

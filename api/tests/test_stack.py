@@ -101,22 +101,25 @@ def test_campaign_started_through_the_api_matches_the_single_process_pipeline(st
 
 def test_every_part_can_crash_mid_campaign_without_changing_the_result(stack, tmp_path):
     assert stack.http.post("/campaigns", json={"seed": 9, "decisions": 12, "optimizer": "hybrid"}).status_code == 202
-    victims = ["planner", "gate", "rig", "lake"]
+    victims = ["planner", "scheduler", "gate", "rig", "lake"]
     killed = []
 
     def chaos(v):
         # once the campaign has made progress, SIGKILL the next part and start it again
-        if victims and v.get("runs_total", 0) >= 2 + 2 * len(killed):
+        if victims and v.get("runs_total", 0) >= 2 + 2 * len(killed):  # kills at 2, 4, 6, 8 and 10 runs
             name = victims.pop(0)
             stack.kill(name)
             stack.restart(name)
             killed.append(name)
 
     wait_done(stack, "lt-9-cb67afc3", runs=14, timeout=180, during=chaos)
-    assert killed == ["planner", "gate", "rig", "lake"]
+    assert killed == ["planner", "scheduler", "gate", "rig", "lake"]
     reference(9, 12, "hybrid", tmp_path / "ref.sqlite")
     lake_conftest.assert_gold_matches(stack.data / "lake", tmp_path / "ref.sqlite", expected_runs=14)
     no_duplicates(stack.data / "lake")
+    from labtwin_lake.lifecycle import check_lake
+    from labtwin_lake.query import connect
+    assert check_lake(connect(stack.data / "lake")) == {}       # every history legal and finished, despite the crashes
 
 
 def test_a_manual_job_runs_once_and_matches_the_single_process_pipeline(stack, tmp_path):
@@ -170,3 +173,49 @@ def test_the_rig_interlock_refuses_a_forged_unsafe_command(stack):
                 return
         time.sleep(0.3)
     raise AssertionError("no verdict from the rig")
+
+
+def test_tenants_share_the_single_rig_fairly_and_runs_never_overlap(stack, tmp_path):
+    import sqlite3
+    from labtwin_lake.lifecycle import check_lake
+    from labtwin_lake.query import connect
+    a, b = {"X-Tenant": "lab-a"}, {"X-Tenant": "lab-b"}
+    # tenant A queues two campaigns at once, tenant B one campaign and a single job
+    for seed, hdr in ((21, a), (22, a), (23, b)):
+        assert stack.http.post("/campaigns", json={"seed": seed, "decisions": 4, "fault_rate": 0.3}, headers=hdr).status_code == 202
+    job = stack.http.post("/jobs", json={"conditions": {"T": 90, "tau": 8, "ratio": 2.5, "cat": 1.5}}, headers=b).json()["campaign_id"]
+    for cid, hdr in (("lt-21-cb67afc3", a), ("lt-22-cb67afc3", a), ("lt-23-cb67afc3", b), (job, b)):
+        t0 = time.time()
+        while stack.http.get(f"/campaigns/{cid}", headers=hdr).json().get("status") != "completed":
+            assert time.time() - t0 < 120, cid
+            time.sleep(0.3)
+    time.sleep(1.0)
+    con = connect(stack.data / "lake", live_gold=True)
+    assert check_lake(con) == {}
+    lc = con.execute("""SELECT run_id, tenant, requested_ms, scheduled_ms, running_ms, measured_ms, dispatch_seq
+                        FROM run_lifecycle WHERE final_state <> 'rejected' ORDER BY dispatch_seq""").fetchall()
+    # one physical rig: run intervals never overlap
+    for prev, nxt in zip(lc, lc[1:]):
+        assert prev[5] <= nxt[4], (prev[0], nxt[0])
+    # round robin: a tenant is never served twice in a row while the other tenant's run was already waiting
+    for i in range(1, len(lc)):
+        if lc[i][1] == lc[i - 1][1]:
+            other_waiting = [r for r in lc if r[1] != lc[i][1] and r[2] < lc[i - 1][3] and r[3] > lc[i][3]]
+            assert not other_waiting, (lc[i - 1][0], lc[i][0], other_waiting)
+    # sharing the rig doesn't change anyone's science
+    for seed in (21, 22, 23):
+        subprocess.run(["node", str(ROOT / "scripts" / "reference_run.mjs"), str(seed), "4", "0.3", "twin", str(tmp_path / f"r{seed}.sqlite")],
+                       check=True, capture_output=True)
+        ref = sqlite3.connect(tmp_path / f"r{seed}.sqlite").execute(
+            "SELECT r.id, r.status, m.conv_gc FROM runs r JOIN measurements m ON m.run_id = r.id ORDER BY r.id").fetchall()
+        got = con.execute("SELECT run_id, status, conv_gc FROM run_summary WHERE campaign_id = ? ORDER BY run_id", [f"lt-{seed}-cb67afc3"]).fetchall()
+        assert [tuple(x) for x in got] == ref
+    # the hardware log shows the valve sequence of a real sampling cycle
+    run = lc[0][0]
+    hdr = a if lc[0][1] == "lab-a" else b
+    log = stack.http.get(f"/runs/{run}/lineage", headers=hdr).json()["device_log"]
+    seq = [(d["device"], d["state"]) for d in log if d["device"] in ("sample_valve", "diverter_valve")]
+    assert seq == [("diverter_valve", "waste"), ("sample_valve", "load"), ("diverter_valve", "collect"),
+                   ("sample_valve", "inject"), ("sample_valve", "load"), ("diverter_valve", "waste")]
+    hist = stack.http.get(f"/runs/{run}/history", headers=hdr).json()
+    assert hist["legal"] and [t["to"] for t in hist["transitions"]][:4] == ["requested", "scheduled", "running", "measured"]

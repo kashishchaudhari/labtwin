@@ -24,7 +24,9 @@
     "lab.measurement",
     "lab.run",
     "lab.campaign",
-    "lab.campaign_status"
+    "lab.campaign_status",
+    "lab.state",
+    "rig.device"
    ]
   },
   "key": {
@@ -310,6 +312,74 @@
          "completed",
          "rejected"
         ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "topic": {
+      "const": "lab.state"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "payload": {
+      "type": "object",
+      "required": [
+       "entity",
+       "id",
+       "campaign_id",
+       "from",
+       "to",
+       "at_ms"
+      ],
+      "properties": {
+       "entity": {
+        "enum": [
+         "campaign",
+         "run"
+        ]
+       },
+       "at_ms": {
+        "type": "number"
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "topic": {
+      "const": "rig.device"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "payload": {
+      "type": "object",
+      "required": [
+       "device",
+       "state",
+       "t_min"
+      ],
+      "properties": {
+       "device": {
+        "type": "string"
+       },
+       "state": {
+        "type": "string"
+       },
+       "t_min": {
+        "type": "number",
+        "minimum": 0
        }
       }
      }

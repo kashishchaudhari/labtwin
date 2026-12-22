@@ -1,6 +1,7 @@
 """Run the whole LabTwin pipeline against a broker (start one with `npm run broker:up`).
 
     planner ─┐                ┌─ lake consumer ─▶ lake/ ─▶ API (http://localhost:8000/docs)
+    scheduler┤                │
     rig ─────┼── Redpanda ────┤
     gate ────┘                └─ (API publishes campaign requests to the broker)
 
@@ -20,7 +21,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVICES = ("rig", "gate", "planner")
+SERVICES = ("scheduler", "rig", "gate", "planner")
 
 
 class Stack:

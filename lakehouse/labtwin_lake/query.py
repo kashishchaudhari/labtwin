@@ -16,6 +16,8 @@ SILVER_KEYS = {
     "runs": "run_id",
     "campaign_requests": "key",
     "campaign_status": "key, status",
+    "state_transitions": "key, to_state",
+    "device_events": "key, device, t_min, state",
 }
 
 
@@ -49,8 +51,10 @@ def connect(lake: str | Path, database: str = ":memory:", live_gold: bool = Fals
         con.execute(f"CREATE OR REPLACE VIEW quarantine AS SELECT * FROM read_parquet('{q.as_posix()}/*.parquet')")
     if live_gold:
         have = {r[0] for r in con.execute("SELECT view_name FROM duckdb_views() WHERE NOT internal").fetchall()}
-        if {"runs", "decisions", "commands", "measurements", "quality", "instruments", "steady", "telemetry"} <= have:
-            for name, sql in GOLD.items():
+        core = {"runs", "decisions", "commands", "measurements", "quality", "instruments", "steady", "telemetry"}
+        for name, sql in GOLD.items():
+            needs = {"state_transitions"} if name == "run_lifecycle" else core
+            if needs <= have:
                 con.execute(f"CREATE OR REPLACE VIEW {name} AS {sql}")
         return con
     g = lake / "gold"
@@ -107,6 +111,18 @@ GOLD = {
                sum(CASE WHEN NOT ck.passed AND injected_fault IS NULL THEN 1 ELSE 0 END) AS failed_on_clean_runs,
                sum(CASE WHEN NOT ck.passed AND injected_fault IS NOT NULL THEN 1 ELSE 0 END) AS failed_on_fault_runs
         FROM c GROUP BY ALL ORDER BY check_id""",
+    # One row per run with its path through the state machine and the time spent in each step.
+    "run_lifecycle": """
+        SELECT key AS run_id, any_value(campaign_id) AS campaign_id, any_value(tenant) AS tenant,
+               max(at_ms) FILTER (WHERE to_state = 'requested') AS requested_ms,
+               max(at_ms) FILTER (WHERE to_state = 'scheduled') AS scheduled_ms,
+               max(at_ms) FILTER (WHERE to_state = 'running')   AS running_ms,
+               max(at_ms) FILTER (WHERE to_state = 'measured')  AS measured_ms,
+               max(at_ms) FILTER (WHERE to_state IN ('accepted', 'quarantined', 'rejected')) AS finished_ms,
+               max(to_state) FILTER (WHERE to_state IN ('accepted', 'quarantined', 'rejected')) AS final_state,
+               max(queue_wait_ms) AS queue_wait_ms, max(dispatch_seq) AS dispatch_seq,
+               string_agg(to_state, ' > ' ORDER BY at_ms, topic_offset) AS path
+        FROM state_transitions WHERE entity = 'run' GROUP BY key""",
     # Daily data-quality KPIs for an operations dashboard.
     "daily_quality": """
         SELECT CAST(r.event_time AS DATE) AS day, count(*) AS runs,
@@ -123,7 +139,10 @@ def build_gold(lake: str | Path) -> dict[str, int]:
     out = lake / "gold"
     out.mkdir(parents=True, exist_ok=True)
     counts = {}
+    have = {r[0] for r in con.execute("SELECT view_name FROM duckdb_views() WHERE NOT internal").fetchall()}
     for name, sql in GOLD.items():
+        if name == "run_lifecycle" and "state_transitions" not in have:
+            continue  # logs written by the in-browser pipeline have no state events
         tmp = out / f"{name}.parquet.tmp"
         con.execute(f"COPY ({sql}) TO '{tmp.as_posix()}' (FORMAT PARQUET, COMPRESSION ZSTD)")
         tmp.replace(out / f"{name}.parquet")

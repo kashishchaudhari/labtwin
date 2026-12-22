@@ -31,16 +31,26 @@
     },
     "lab.campaign_status": {
       "partitions": 1
+    },
+    "lab.state": {
+      "partitions": 1
+    },
+    "rig.device": {
+      "partitions": 1
     }
   },
   "internal": {
     "lab.run_request": {
       "partitions": 1,
-      "doc": "planner -> rig: run this command (attempt 1, or the retry after a quarantine)"
+      "doc": "planner -> scheduler: a run to queue (attempt 1, or the retry after a quarantine)"
     },
     "rig.raw": {
       "partitions": 1,
       "doc": "rig -> quality gate and planner: the raw instrument data of one run"
+    },
+    "rig.dispatch": {
+      "partitions": 1,
+      "doc": "scheduler -> rig: the next run to execute on the single physical rig"
     }
   }
 }

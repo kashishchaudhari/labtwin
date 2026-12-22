@@ -1,0 +1,25 @@
+{
+  "doc": "Lifecycle of campaigns (including single manual jobs) and of physical runs. Every transition is published on lab.state by the service that owns it; a transition not listed here is a bug and is refused (src/orchestration/state.js). The lake checks every recorded history against this table.",
+  "campaign": {
+    "initial": "none",
+    "terminal": ["completed", "rejected"],
+    "transitions": {
+      "none": ["queued"],
+      "queued": ["running", "rejected"],
+      "running": ["completed", "rejected"]
+    },
+    "owners": { "queued": "planner", "running": "planner", "completed": "planner", "rejected": "planner" }
+  },
+  "run": {
+    "initial": "none",
+    "terminal": ["accepted", "quarantined", "rejected"],
+    "transitions": {
+      "none": ["requested"],
+      "requested": ["scheduled"],
+      "scheduled": ["running", "rejected"],
+      "running": ["measured"],
+      "measured": ["accepted", "quarantined"]
+    },
+    "owners": { "requested": "planner", "scheduled": "scheduler", "running": "rig", "rejected": "rig", "measured": "rig", "accepted": "gate", "quarantined": "gate" }
+  }
+}
