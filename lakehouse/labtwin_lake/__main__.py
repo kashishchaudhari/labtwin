@@ -1,4 +1,4 @@
-"""Command line: python -m labtwin_lake {consume,consume-kafka,gold,stats} ..."""
+"""Command line: python -m labtwin_lake {consume,consume-kafka,gold,dataset,stats} ..."""
 from __future__ import annotations
 
 import argparse
@@ -28,6 +28,11 @@ def main() -> None:
     k.add_argument("--max-wait", type=float, default=0.2, help="close a micro-batch after this many seconds")
     g = sub.add_parser("gold", help="build gold tables from silver")
     g.add_argument("--lake", required=True)
+    d = sub.add_parser("dataset", help="snapshot a versioned dataset (features or runs)")
+    d.add_argument("--lake", required=True)
+    d.add_argument("--name", default="features", choices=["features", "runs"])
+    d.add_argument("--tenant", default="dev")
+    d.add_argument("--all-tenants", action="store_true")
     s = sub.add_parser("stats", help="row counts and checkpoint")
     s.add_argument("--lake", required=True)
     a = ap.parse_args()
@@ -44,6 +49,10 @@ def main() -> None:
             Consumer(a.lake).consume(src, batch_lines=a.batch, follow=a.follow, idle_exit_s=a.idle_exit, on_batch=show)
         finally:
             src.close()
+    elif a.cmd == "dataset":
+        from .datasets import create_version
+        m, created = create_version(a.lake, a.name, a.tenant, scope_by_tenant=not a.all_tenants)
+        print(("created " if created else "unchanged, latest is ") + m["id"], m["rows"], "rows", m["content_sha256"][:16])
     elif a.cmd == "gold":
         print(build_gold(a.lake))
     else:

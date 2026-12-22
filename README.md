@@ -11,20 +11,31 @@ instrument files behind each result.
 
 ![screenshot](docs/screenshot.png)
 
+## What it covers, and where each part stands
+
+The project is organized around the four layers a self-driving lab's data platform
+needs. Everything below runs and is tested in CI on every push; the last column says
+what is still simulated or missing.
+
+| Layer | What is built | How it is verified | Not done yet |
+|---|---|---|---|
+| **1. API & validation** | FastAPI with strict schemas (unknown fields, strings for numbers and NaN refused). A safety envelope in one contract: temperature, residence time, pump flow range, predicted pressure vs. rated pressure, boiling margin from ethanol's vapor pressure, reagent compatibility (e.g. acid + bleach → chlorine), wetted-material attack, and refusal of chemistry the twin isn't validated for. Unsafe jobs get a 422 listing every violation and never reach the queue; the planner and the rig enforce the same rules again (interlock). API keys map to tenants. | Python and JavaScript validators agree on 600 random jobs; unsafe jobs never published; a forged unsafe command written straight to the rig's queue is refused with no telemetry; every condition the optimizers can propose is inside the envelope | Envelope values are engineering defaults, not a certified safety case; no rate limits or user management beyond API keys |
+| **2. Orchestration & telemetry** | Planner, scheduler, rig and quality-gate services connected only by Kafka (Redpanda), with exactly-once transactions. One physical rig shared by many tenants: the scheduler queues runs and serves tenants round robin. Campaign and run state machines (`contracts/state_machine.json`); every transition is an event, illegal ones throw. Real-time telemetry (temperature, pressure, three pump flows, IR conversion) plus a log of commanded device states (pumps, heater, back-pressure regulator, sample and diverter valves). | Runs never overlap on the rig; tenants alternate; results are identical to the single-process pipeline even when each of the five parts is SIGKILLed mid-campaign; every recorded history is a legal path | Services run as processes, not containers; one instance per service; no state snapshots (restart replays the input history) |
+| **3. Ingestion & quality gates** | Inline FTIR as a high-frequency stream (a full 126-point spectrum four times per telemetry tick) and GC chromatograms that arrive separately with the GC's own clock. The gate assembles four streams per run in any order, aligns the GC injection with the nearest spectrum, measures clock skew, and runs 14 checks: 10 that decide what the twin learns from (pump stall, missing internal standard, mass balance, steady state…) and 4 ingestion checks (dropped spectra, gas bubbles in the IR cell, sampling before steady state, IR vs. GC at the aligned moment). Contract-checked lakehouse with quarantine. | 0 false flags on 20 clean runs; bubbles 20/20, fouled probe 18/20, a dropped spectrum and a 30 s clock skew detected; every injected fault caught 20/20; real plant data (PRONTO) through the same consumer | All instrument data is simulated except the PRONTO study; no real instrument drivers |
+| **4. FAIR storage & provenance** | Raw files content-addressed by SHA-256 (JCAMP-DX spectra, GC CSVs, peak tables); every run as an ORD-style record linking to them; full lineage from decision to raw bytes. Versioned, content-hashed datasets with a manifest (data dictionary with units, license, lake position, contract hashes, code revision); a clean feature table for the ML loop; an example model trained on a pinned version records exactly what it used. | Raw files and dataset files re-hashed before serving (tampering gives 500); same content never makes a new version; feature tables contain only gate-approved runs; JCAMP-DX headers checked | ORD layout is not validated against the ORD protocol buffers; datasets live on local disk, not object storage; no DOIs |
+
+The live demo is the same twin running entirely in the browser (static site, no
+backend). The services, broker, lake and API run with Docker and Python; see
+[Distributed stack](#distributed-stack).
+
+### Also in the project
+
 - **Design → Build → Test → Learn:** the planner picks conditions, the simulated rig runs them, IR and GC measure the result, the twin recalibrates and picks the next run
-- **Provenance:** decision → command → calibration state → telemetry → SHA-256-addressed raw files → measurement → quality checks, in SQLite
-- **Quality gate:** 10 checks per run; failures are quarantined and retried, warnings are flagged, and the twin only learns from accepted data
-- **Fault injection:** pump stall, IR probe drift, gas bubbles and a missed internal standard, each caught in 20 of 20 tests
 - **Four pluggable optimizers**, benchmarked head to head: physics twin, Gaussian-process Bayesian optimization, a hybrid of the two, and random search
-- **Standard formats:** IR spectra as JCAMP-DX, campaigns as Open Reaction Database-style JSON, the whole run history as a SQLite file
-- **Lakehouse:** every event lands in a bronze/silver/gold Parquet lake through a checkpointed, crash-safe consumer; DuckDB queries it; 1M events ingest in about 14 s on 2 vCPUs
-- **Distributed pipeline:** outside the browser, the loop runs as three services (planner, rig, quality gate) that talk only through Kafka topics, with exactly-once transactions; any of them can be killed mid-campaign and the results stay identical to the single-process run
-- **HTTP API:** start a campaign, follow it, and pull any run's lineage down to its hash-verified raw instrument files (FastAPI, OpenAPI docs)
-- **Real message broker:** the same pipeline streams to Redpanda (Kafka API) through an idempotent producer; the lake consumer resumes from its own checkpoint after a crash with nothing lost or duplicated, and each event lands in the lake about 0.17 s (p95) after it is emitted
-- **Shared data contracts:** one JSON contract per source drives both the browser quality gate and the Python consumer
-- **Real data:** 1.17M readings from the PRONTO multiphase flow benchmark run through the same pipeline; it quarantines real sensor glitches, reports schema drift, and an operating-point-aware monitor separates faults from setpoint changes
-- **CI:** every push runs the 23 JavaScript checks, the build, 20 Python tests (two on real PRONTO rows) and 7 tests against a live Redpanda broker, including killing each service mid-campaign, before deploying
-- **3D rig** modeled in Blender, rendered with three.js; static site on GitHub Pages, no backend or API keys
+- **Lakehouse:** bronze/silver/gold Parquet with a checkpointed, crash-safe consumer; DuckDB queries it; about 1M events in 15 s on 2 vCPUs
+- **Real data:** 1.17M readings from the PRONTO multiphase-flow benchmark; real sensor glitches quarantined, schema drift reported
+- **CI:** 29 JavaScript checks, the build, 34 Python tests and 10 tests against a live broker on every push, before deploying
+- **3D rig** modeled in Blender, rendered with three.js
 
 The case study is in [EXPERIMENT.md](EXPERIMENT.md): HCl-catalyzed esterification
 driven to a 60% conversion target under an impurity limit.
@@ -34,7 +45,7 @@ driven to a 60% conversion target under an impurity limit.
 ```bash
 npm install
 npm run dev          # http://localhost:5173
-npm run verify       # 23 correctness checks: physics, instruments, quality gate, provenance, replay, GP, optimizers
+npm run verify       # 29 checks: physics, instruments, quality gate, ingestion, safety envelope, provenance, GP, optimizers
 npm run pipeline     # headless campaign with random faults -> results/labtwin.sqlite + exports
 npm run baseline     # 500 clean runs used to set the quality-gate thresholds
 npm run benchmark    # 4 optimizers x 20 identical plants, 8- and 16-run budgets
@@ -42,18 +53,21 @@ npm run campaign     # 20 seeded campaigns vs an 81-run factorial screen
 npm run build        # static site in dist/
 
 pip install -r lakehouse/requirements.txt -r api/requirements.txt
-pytest lakehouse/tests api/tests                                         # 20 tests: exactly-once, replay, lineage, PRONTO rows, API
+pytest lakehouse/tests api/tests                                         # 34 tests: lake, PRONTO rows, safety envelope, API, datasets
 python -m labtwin_lake consume results/events.jsonl.gz --lake /tmp/lake   # run from lakehouse/
 python -m labtwin_lake gold --lake /tmp/lake
 
 npm run broker:up                                    # Redpanda via Docker (docker-compose.yml)
-python scripts/run_stack.py                          # planner, rig, gate, lake consumer, API on :8000
+python scripts/run_stack.py                          # planner, scheduler, rig, gate, lake consumer, API on :8000
+curl -X POST localhost:8000/validate -H 'content-type: application/json' -d '{"conditions": {"T": 150, "tau": 10, "ratio": 2, "cat": 2}}'
+curl -X POST localhost:8000/jobs     -H 'content-type: application/json' -d '{"conditions": {"T": 80, "tau": 12, "ratio": 3, "cat": 2}}'
 curl -X POST localhost:8000/campaigns -H 'content-type: application/json' -d '{"seed": 7, "decisions": 10}'
 curl localhost:8000/campaigns/lt-7-cb67afc3          # status, runs, best in-spec result; docs at /docs
+curl -X POST localhost:8000/datasets/features/versions && python scripts/train_from_dataset.py --api http://localhost:8000
 
 npm run stream -- --pace 40                          # campaign -> broker topics, paced like a real rig
 python -m labtwin_lake consume-kafka --lake /tmp/lake_k --follow   # run from lakehouse/
-KAFKA_BOOTSTRAP=localhost:19092 pytest lakehouse/tests/test_broker.py api/tests/test_stack.py   # 7 tests, incl. crashes
+KAFKA_BOOTSTRAP=localhost:19092 pytest lakehouse/tests/test_broker.py api/tests/test_stack.py   # 10 tests, incl. crashes
 npm run broker:down
 ```
 
@@ -157,50 +171,74 @@ events for the demo campaign). A Python consumer turns that log into a queryable
 
 | | Result |
 |---|---|
-| Events (1,005,210 telemetry readings, 3,285 runs, 125 days) | 1,027,885 |
-| Ingest: validate, bronze + silver Parquet, checkpoint | 13.5 s (about 76,000 events/s, 2 vCPUs, one process) |
-| Silver size vs gzip source | 16.8 MB vs 27.0 MB |
-| Steady-state lookup for one run | 26 ms |
-| Join pump flow vs command over every run | 258 ms |
+| Events (1,006,375 telemetry readings, 3,289 runs at random conditions, 124 campaigns) | 1,029,079 |
+| Ingest: validate, bronze + silver Parquet, checkpoint | 14.5 s (about 71,000 events/s, 2 vCPUs, one process) |
+| Silver size vs gzip source | 17.1 MB vs 27.1 MB |
+| Steady-state lookup for one run | 24 ms |
+| Join pump flow vs command over every run | 202 ms |
 | One day of telemetry (partition pruning) | 9 ms |
 
 Full table: `results/scale_report.md`.
 
-## Distributed pipeline and API
+## Distributed stack
 
 In the browser the closed loop runs in one process. `services/` runs the same loop as
 separate programs that share nothing but the broker:
 
 ```
-            POST /campaigns                                                      GET /campaigns, /runs/{id}/lineage,
-  client ─────────────────▶ API ──lab.campaign──┐                                     /artifacts/{sha}, /quality
-                                                 ▼                                          ▲
-                     ┌──────────────── planner (twin + optimizer) ◀── lab.run, rig.raw ─┐  │
-                     │ lab.decision, lab.command, lab.run_request                         │  │
-                     ▼                                                                    │  │
-                    rig (plant: pumps, heater, IR, GC) ── rig.telemetry, rig.raw ──▶ quality gate ── artifacts/ (by SHA-256)
-                                                                                          │
-                       all public topics ──▶ lake consumer ──▶ bronze / silver / gold ──────┘ (API reads the lake)
+ client ──POST /validate, /jobs, /campaigns──▶ API ──(safety envelope: 422, nothing queued)
+                                                │ lab.campaign
+                                                ▼
+          ┌──────── planner (twin + optimizer, safety re-check) ◀── lab.run, rig.raw, rig.chromatogram ──┐
+          │ lab.decision, lab.command, lab.run_request                                                    │
+          ▼                                                                                               │
+      scheduler (one rig, many tenants, round robin) ──rig.dispatch──▶ rig (interlock, plant, devices)    │
+                                                                         │ rig.telemetry, rig.spectrum,   │
+                                                                         │ rig.chromatogram, rig.device,  │
+                                                                         ▼ rig.raw                        │
+                                                              quality gate (align streams, 14 checks) ────┘
+                                                                         │ artifacts/ by SHA-256
+  every service ── lab.state (state machine) ──┐                         │
+  all public topics ──▶ lake consumer ──▶ bronze / silver / gold / datasets ──▶ API: lineage, ORD records, history,
+                                                                               queue, spectra, quality, datasets
 ```
 
-- **Exactly-once between services.** Each service commits its output messages and the input offsets they used in one Kafka transaction (librdkafka via `@confluentinc/kafka-javascript`), and every reader uses `read_committed`, so a crash can't leave half a result behind or publish one twice.
-- **State without a database.** The services are deterministic. On start, each re-reads its input topics from the beginning: messages before its committed offsets rebuild its state (the twin, the plant's random streams, half-assembled runs) with outputs suppressed; later messages are processed live. A restarted instance fences its zombie predecessor through the transactional id. (Production would add state snapshots so the replay doesn't grow forever.)
-- **Same science, proven.** `scripts/reference_run.mjs` runs the single-process pipeline on the same seed. Tests compare every run's status, GC conversion, impurity ratio, raw-file hashes and telemetry count, and they match exactly, including when each service is SIGKILLed mid-campaign.
-- **The API never calls a service.** Writes are events (`lab.campaign`), reads come from the lake. Campaign ids are computed exactly as the JavaScript pipeline computes them (tested), duplicates get 409, invalid requests 422, and raw files are re-hashed before they're served (a tampered file gets 500).
+**API & validation layer.** Requests are parsed by strict schemas, then checked against `contracts/safety.json` and `contracts/reagents.json` before anything is published:
 
-Results (`scripts/bench_stack.py`, [results/stack_report.md](results/stack_report.md); one 2-vCPU host runs the broker, three services, the lake consumer and the API):
+| Rule | Example refusal |
+|---|---|
+| Temperature, residence time, ratio, catalyst within limits | `T = 150 degC is outside 20-130 degC` |
+| Each pump can deliver its share of the flow | `pump A would need 11.540 mL/min; it can deliver 0.005-10` |
+| Predicted pressure (back pressure + laminar pressure drop) under the rated pressure | `predicted 10.20 bar(g) exceeds the rated 10 bar(g)` |
+| The stream stays liquid (ethanol vapor pressure ≤ 80% of system pressure) | `ethanol vapor pressure 10.21 bar at 150 degC exceeds 6.33 bar` |
+| Reagents compatible with each other | `Glacial acetic acid + Sodium hypochlorite: releases chlorine gas` |
+| Reagents compatible with the wetted materials | `Concentrated sulfuric acid attacks wetted PEEK` |
+| A validated process model exists for the reagents | `no validated process model for this reagent set` |
+
+`POST /validate` returns the verdict and the margins (predicted pressure, boiling margin, pump flows) without queuing anything. The same rules run in JavaScript in the planner (it never proposes an unsafe run) and in the rig (an interlock that refuses unsafe commands even if they bypass the API). The two implementations are checked against each other on 600 random jobs.
+
+**Orchestration.** The scheduler is the only way onto the rig: it dispatches one run at a time and serves tenants round robin (first come, first served within a tenant), so one tenant's 40-run campaign can't starve another's single job. Each campaign and run follows `contracts/state_machine.json` (run: requested → scheduled → running → measured → accepted / quarantined, or scheduled → rejected by the interlock); every transition is published by the service that owns it, and `GET /runs/{id}/history` checks the recorded path against the contract. `GET /queue` shows what is running and waiting.
+
+**Exactly-once between services.** Each service commits its output messages and the input offsets they used in one Kafka transaction (librdkafka via `@confluentinc/kafka-javascript`), and every reader uses `read_committed`. Services are deterministic: on start, each re-reads its inputs, rebuilding state from messages before its committed offsets with outputs suppressed, then goes live; a restarted instance fences its zombie predecessor through the transactional id. The scheduler makes no decision until its state is fully rebuilt.
+
+**Ingestion.** The rig streams a full FTIR spectrum every quarter tick (`rig.spectrum`) and the GC result separately (`rig.chromatogram`) with the GC's own clock. The gate waits for all four streams of a run in any order, aligns the GC injection with the nearest spectrum using the rig's trigger time (not the GC's clock, whose skew it measures), and adds four warn-level checks that flag sensor and hardware faults without changing what the twin learns from.
+
+**FAIR storage and provenance.**
+- `GET /runs/{id}/ord`: the run as an Open Reaction Database-style record (inputs with roles and concentrations, setup, conditions, outcomes, analyses linking to the JCAMP-DX spectrum and GC files by URL and SHA-256, provenance including the quality verdict and lifecycle).
+- `POST /datasets/features/versions`: an immutable, content-addressed snapshot of the feature table (only gate-approved runs; columns, units and roles from `contracts/features.json`). A new version is created only when the content changes; the manifest records row count, license, the lake position it was taken from, hashes of every contract and the code revision ([example](results/dataset_manifest_example.json)). Data is served as Parquet, CSV or JSON after re-checking its hash.
+- `scripts/train_from_dataset.py` is the offline ML loop: it trains on a pinned version, refuses bytes that don't match the manifest, and writes a model card naming the dataset id and hash. On the 3,100-run feature table from the scale test, a quadratic ridge model predicts GC conversion with 7.0 points leave-one-out error, against 28.3 for predicting the mean ([model card](results/model_card.json)). (The online loop is the twin and optimizers learning from the stream.)
+
+**Same science, proven.** `scripts/reference_run.mjs` runs the single-process pipeline on the same seed; tests compare every run's status, GC conversion, impurity ratio, raw-file hashes and telemetry count. They match exactly, including when the planner, scheduler, gate, rig and lake consumer are each SIGKILLed mid-campaign, and when three tenants' campaigns share the rig.
+
+Results (`scripts/bench_stack.py`, [results/stack_report.md](results/stack_report.md); one 2-vCPU host runs the broker, four services, the lake consumer and the API):
 
 | Campaign | Single process | Distributed (API request → completed in the lake) | Same results |
 |---|---|---|---|
-| 10 decisions, twin optimizer (12 runs) | 3.8 s | 6.1 s | yes |
-| 12 decisions, hybrid (14 runs) | 5.6 s | 8.2 s | yes |
-| 20 decisions, Gaussian-process BO (25 runs) | 10.1 s | 15.8 s | yes |
+| 10 decisions, twin optimizer (12 runs) | 4.2 s | 7.5 s | yes |
+| 12 decisions, hybrid (14 runs) | 5.5 s | 9.3 s | yes |
+| 20 decisions, Gaussian-process BO (25 runs) | 10.7 s | 18.1 s | yes |
 
-About 0.2 s of overhead per run for three transactional hops, the lake and the API, which is negligible next to a real run's 10+ minutes of rig time.
-
-**Crash test** (`api/tests/test_stack.py`, in CI): during a 12-decision campaign the planner, the gate, the rig and the lake consumer are each SIGKILLed and restarted in turn. The campaign finishes with exactly the single-process results and no duplicate rows anywhere in the lake.
-
-Not done yet: the services run as processes (only the broker is in a container), the API has no authentication, and one instance per service is assumed.
+About 0.3 s of overhead per run (four transactional hops, 200 spectra per run, the lake and the API), small next to a real run's 10+ minutes of rig time.
 
 ## Streaming through a real broker
 
@@ -219,10 +257,10 @@ Results (`lakehouse/bench_broker.py`, Redpanda in Docker, 2 vCPUs shared by brok
 
 | | Result |
 |---|---|
-| Emitted → queryable in the lake, paced like a rig (14,075 events) | p50 127 ms, p95 170 ms |
-| Broker → lake, simulator at full speed | p50 108 ms, p95 139 ms |
-| Replay the 1,027,885-event log into the broker | 4.9 s (about 211,000 events/s) |
-| Consume it into the lake | 14.0 s (about 73,000 events/s), accounting balanced, 0 duplicates |
+| Emitted → queryable in the lake, paced like a rig (14,075 events) | p50 133 ms, p95 190 ms |
+| Broker → lake, simulator at full speed | p50 124 ms, p95 182 ms |
+| Replay the 1,029,079-event log into the broker | 5.8 s (about 178,000 events/s) |
+| Consume it into the lake | 15.9 s (about 65,000 events/s), accounting balanced, 0 duplicates |
 | Crash after writing a batch, before committing it | restart caught up in 0.8 s; 3,672 / 3,672 telemetry rows, none lost, none duplicated in the raw files |
 
 Tests against the broker (`lakehouse/tests/test_broker.py`, run in CI with Redpanda in Docker): the campaign read from the broker matches the SQLite provenance store exactly; per-run ordering across partitions; crash and restart; a fresh lake replays to identical gold; and a latency limit of 1 s at p95 while a paced campaign runs.
@@ -330,20 +368,25 @@ all of it twin recalibration and planning (`results/pipeline_report.md`).
 
 ```
 src/twin/          chemistry (kinetics, plug-flow reactor), instruments (M6, FTIR, GC),
-                   SimulatedPlant (hidden truth, faults, telemetry), Twin, planner
-src/pipeline/      event bus, stream processor + quality gate, LabPipeline orchestrator
+                   SimulatedPlant (hidden truth, faults, telemetry), spectral stream, Twin, planner
+src/pipeline/      event bus, stream processor + quality gate, ingestion checks, LabPipeline
+src/safety/        the safety envelope (JS side: planner check and rig interlock)
+src/orchestration/ campaign and run state machines
 src/optimizers/    Gaussian process (Matérn 5/2, ARD, marginal-likelihood fit) and the
                    four optimizers: twin, GP-BO, hybrid, random
 src/data/          SQLite schema, provenance store (sql.js), SHA-256 hashing,
                    JCAMP-DX / CSV / ORD-style exporters
 src/main.js        UI: 3D rig, charts, results table, lineage viewer, fault injection
 blender/           build_rig.py builds the rig from src/rig_layout.json -> public/rig.glb
-scripts/           verify, pipeline, baseline, benchmark_optimizers, run_campaign, generate_events
-contracts/         event schema (JSON Schema), broker topic layout, LabTwin and PRONTO channel contracts
+scripts/           verify, pipeline, baseline, benchmark_optimizers, run_campaign, generate_events,
+                   reference_run (single-process reference), train_from_dataset (offline ML loop)
+contracts/         event schema, topic layout, safety envelope, reagent registry, state machines,
+                   feature data dictionary, LabTwin and PRONTO channel contracts
 lakehouse/         Python consumer (bronze/silver/gold Parquet) from a log file or Kafka, DuckDB
-                   views, PRONTO reader and monitors, scale and broker benchmarks, tests
-services/          planner, rig and quality-gate services + their transactional runtime
-api/               FastAPI app: campaigns, runs, lineage, verified raw files, quality KPIs
+                   views, versioned datasets, lifecycle checks, PRONTO study, benchmarks, tests
+services/          planner, scheduler, rig and quality-gate services + their transactional runtime
+api/               FastAPI app: validation, jobs, campaigns, queue, lineage, history, spectra,
+                   ORD records, datasets, verified raw files, quality KPIs
 scripts/run_stack.py  starts the services, lake consumer and API, restarting any that die
 docker-compose.yml Redpanda broker for the streaming path
 ```
@@ -355,8 +398,10 @@ gate, provenance store, twin and UI stay as they are.
 
 ## Roadmap
 
-- Container images for each service, a multi-node broker with replication and TLS, and API authentication
+- Container images for each service, a multi-node broker with replication and TLS, rate limits and user management
 - State snapshots so restarted services don't replay their whole input history
+- Schema-validated ORD export (protocol buffers), datasets in object storage with DOIs
+- A real instrument driver (M6 pumps over serial) behind the same rig interface
 - Operating-point-aware monitoring with dynamics (lagged inputs) and per-fault diagnosis on PRONTO, using the alarm logs too
 - Calibration and hold-out validation against published esterification kinetics
 - More benchmark seeds, and plants whose chemistry differs from the twin's model, to test whether the hybrid's edge holds

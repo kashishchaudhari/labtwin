@@ -1,28 +1,28 @@
 {
-  "events": 1027885,
-  "telemetry_rows": 1005210,
-  "runs": 3285,
-  "campaigns": 125,
+  "events": 1029079,
+  "telemetry_rows": 1006375,
+  "runs": 3289,
+  "campaigns": 124,
   "days_partitioned": 125,
-  "quarantined_records": 0,
-  "ingest_seconds": 13.5,
-  "ingest_events_per_second": 75859,
-  "gold_build_seconds": 0.61,
+  "quarantined_records": 59,
+  "ingest_seconds": 14.5,
+  "ingest_events_per_second": 70757,
+  "gold_build_seconds": 0.81,
   "gold_rows": {
-    "run_summary": 3285,
+    "run_summary": 3289,
     "check_stats": 10,
     "daily_quality": 125
   },
-  "source_gz_mb": 27.0,
-  "bronze_mb": 27.0,
-  "silver_mb": 16.8,
-  "gold_mb": 0.7,
+  "source_gz_mb": 27.1,
+  "bronze_mb": 27.1,
+  "silver_mb": 17.1,
+  "gold_mb": 0.82,
   "query_median_ms": {
-    "Steady-state temperature and pressure for one run (lookup)": 26.4,
-    "Mean IR conversion per campaign (full scan + group by)": 259.7,
-    "Pump C flow deviation vs command, every run (join + aggregate)": 257.9,
-    "Quarantine rate by injected fault (gold)": 2.9,
-    "One day of data (partition pruning)": 8.9
+    "Steady-state temperature and pressure for one run (lookup)": 23.5,
+    "Mean IR conversion per campaign (full scan + group by)": 218.9,
+    "Pump C flow deviation vs command, every run (join + aggregate)": 201.7,
+    "Quarantine rate by injected fault (gold)": 2.7,
+    "One day of data (partition pruning)": 8.6
   },
   "machine": "2 vCPU cloud container, single process"
 }

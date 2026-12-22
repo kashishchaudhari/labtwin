@@ -97,6 +97,15 @@ def test_campaign_started_through_the_api_matches_the_single_process_pipeline(st
     lin = stack.http.get(f"/runs/{v['runs'][0]['run_id']}/lineage").json()
     for f in lin["raw_files"].values():                        # the gate's artifact store, served and verified
         assert stack.http.get(f["url"]).status_code == 200
+    # FAIR: the run as an ORD-style record, a versioned feature table, and the ML loop pinned to it
+    rec = stack.http.get(f"/runs/{v['runs'][0]['run_id']}/ord").json()
+    assert rec["outcomes"][0]["analyses"]["ir"]["data"]["media_type"] == "chemical/x-jcamp-dx"
+    m = stack.http.post("/datasets/features/versions").json()
+    assert m["created"] and m["rows"] == v["accepted"] and m["provenance"]["lake_position"]
+    out = tmp_path / "card.json"
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "train_from_dataset.py"), "--api", str(stack.http.base_url).rstrip("/"),
+                    "--out", str(out)], check=True, capture_output=True)
+    assert json.loads(out.read_text())["trained_on"]["content_sha256"] == m["content_sha256"]
 
 
 def test_every_part_can_crash_mid_campaign_without_changing_the_result(stack, tmp_path):

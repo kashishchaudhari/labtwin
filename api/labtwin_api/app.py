@@ -25,9 +25,11 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lakehouse"))
+from labtwin_lake.datasets import create_version, read_version, versions  # noqa: E402
 from labtwin_lake.lifecycle import check_history  # noqa: E402
 from labtwin_lake.query import connect  # noqa: E402
 
+from .ord import run_record  # noqa: E402
 from .safety import REAGENTS, SAFETY, STANDARD_REAGENTS, validate_job  # noqa: E402
 
 # Must match DEFAULT_SPEC in src/twin/planner.js; campaign ids hash it (tested).
@@ -347,6 +349,77 @@ def create_app(settings: Settings | None = None, publisher=None) -> FastAPI:
         return {"running": running if running and mine(running) else ({"run_id": "(another tenant)"} if running else None),
                 "waiting": [{"run_id": r["run_id"], "campaign_id": r["campaign_id"], "requested_ms": r["requested_ms"]} for r in waiting if mine(r)],
                 "waiting_other_tenants": sum(not mine(r) for r in waiting)}
+
+    # ---------- FAIR: standard records, versioned datasets ----------
+
+    def reagents_of(con, cid):
+        if has(con, "campaign_requests"):
+            r = con.execute("SELECT reagents_json FROM campaign_requests WHERE key = ?", [cid]).fetchone()
+            if r and r[0]:
+                return json.loads(r[0])
+        return dict(STANDARD_REAGENTS)
+
+    @app.get("/runs/{run_id}/ord", summary="The run as an Open Reaction Database-style record, with links to its raw files")
+    def run_ord(run_id: str, who: str = Depends(tenant)):
+        con = lake()
+        run = get_run(run_id)
+        if owner(con, run["campaign_id"]) not in (who, None):
+            raise HTTPException(404, f"no run {run_id}")
+        lin = lineage(run_id)
+        lin["lifecycle"] = [(t["from"], t["to"]) for t in history(con, "run", run_id)]
+        return run_record(run, lin, reagents_of(con, run["campaign_id"]))
+
+    @app.get("/campaigns/{cid}/ord", summary="Every run of a campaign as ORD-style records")
+    def campaign_ord(cid: str, who: str = Depends(tenant)):
+        v = get_campaign(cid, who)
+        return {"campaign_id": cid, "status": v["status"], "request": v["request"],
+                "reactions": [run_ord(r["run_id"], who) for r in v["runs"]]}
+
+    @app.get("/datasets", summary="Your versioned datasets")
+    def list_datasets(who: str = Depends(tenant)):
+        return {name: [{k: m[k] for k in ("id", "version", "rows", "content_sha256", "created_at")} for m in versions(settings.lake, who, name)]
+                for name in ("features", "runs")}
+
+    @app.post("/datasets/{name}/versions", summary="Snapshot a dataset (new version only if the content changed)")
+    def snapshot(name: Literal["features", "runs"], response: Response, who: str = Depends(tenant)):
+        if not (settings.lake / "silver" / "runs").exists():
+            raise HTTPException(409, "the lake has no runs yet")
+        manifest, created = create_version(settings.lake, name, who)
+        response.status_code = 201 if created else 200
+        return {"created": created, **manifest}
+
+    @app.get("/datasets/{name}/versions/{version}", summary="A version's manifest: data dictionary, provenance, hashes")
+    def dataset_manifest(name: Literal["features", "runs"], version: int, who: str = Depends(tenant)):
+        try:
+            return read_version(settings.lake, who, name, version)[0]
+        except FileNotFoundError:
+            raise HTTPException(404, f"no version {version} of {name}") from None
+
+    @app.get("/datasets/{name}/versions/{version}/data", summary="The data, verified against its manifest (parquet, csv or json)")
+    def dataset_data(name: Literal["features", "runs"], version: int, format: Literal["parquet", "csv", "json"] = "csv",
+                     who: str = Depends(tenant)):
+        try:
+            manifest, path = read_version(settings.lake, who, name, version)
+        except FileNotFoundError:
+            raise HTTPException(404, f"no version {version} of {name}") from None
+        except ValueError as e:
+            raise HTTPException(500, str(e)) from None
+        headers = {"X-Dataset-Id": manifest["id"], "X-Content-SHA256": manifest["content_sha256"]}
+        if format == "parquet":
+            return Response(path.read_bytes(), media_type="application/vnd.apache.parquet", headers=headers)
+        import duckdb
+        cur = duckdb.connect().execute(f"SELECT * FROM read_parquet('{path.as_posix()}')")
+        cols = [d[0] for d in cur.description]
+        data = cur.fetchall()
+        if format == "json":
+            return JSONResponse([dict(zip(cols, (x.isoformat() if hasattr(x, "isoformat") else x for x in r))) for r in data], headers=headers)
+        import csv
+        import io
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(cols)
+        w.writerows(data)
+        return PlainTextResponse(buf.getvalue(), media_type="text/csv", headers=headers)
 
     @app.get("/artifacts/{sha256}", summary="A raw instrument file, verified against its hash", response_class=PlainTextResponse)
     def artifact(sha256: str):

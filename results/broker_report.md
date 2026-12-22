@@ -12,9 +12,9 @@ topics in micro-batches that close after 0.2 s or 2,000 events (median
 
 | Leg | p50 | p95 | p99 |
 |---|---|---|---|
-| produced to broker | 6.0 | 10.0 | 10.0 |
-| broker to lake | 117.9 | 159.6 | 159.6 |
-| produced to lake | 127.1 | 169.6 | 169.6 |
+| produced to broker | 6.0 | 14.0 | 14.0 |
+| broker to lake | 124.6 | 175.6 | 175.6 |
+| produced to lake | 132.9 | 189.6 | 189.6 |
 
 "produced" is the emit moment; "lake" means written to silver Parquet with the
 checkpoint committed, i.e. queryable and safe from a crash.
@@ -23,21 +23,21 @@ checkpoint committed, i.e. queryable and safe from a crash.
 
 | Leg | p50 | p95 | p99 |
 |---|---|---|---|
-| produced to broker | 520.0 | 2414.0 | 2569.0 |
-| broker to lake | 108.3 | 139.2 | 155.7 |
-| produced to lake | 620.7 | 2513.1 | 2700.9 |
+| produced to broker | 599.0 | 2497.0 | 2976.0 |
+| broker to lake | 123.6 | 182.3 | 446.3 |
+| produced to lake | 689.9 | 2622.9 | 3076.9 |
 
 Here events are produced in bursts while the CPU is busy simulating and planning,
 so the first leg mostly measures how long an event waits for the producer's next
 turn on the CPU (both share 2 vCPUs with the broker). The broker-to-lake leg is the
 pipeline's own latency.
 
-## Throughput (replaying the 1,027,885-event scale log)
+## Throughput (replaying the 1,029,079-event scale log)
 
 | | |
 |---|---|
-| Produce (idempotent, lz4, acks=all) | 4.9 s, 211,015 events/s |
-| Consume into the lake (validate, bronze + silver, checkpoint) | 14.0 s, 73,303 events/s |
+| Produce (idempotent, lz4, acks=all) | 5.8 s, 178,468 events/s |
+| Consume into the lake (validate, bronze + silver, checkpoint) | 15.9 s, 64,634 events/s |
 | Every event consumed, accounting balanced | yes |
 | Duplicate telemetry rows in silver | 0 |
 
@@ -48,7 +48,7 @@ pipeline's own latency.
 | Consumer exit code (injected crash) | 17 |
 | Events committed before the crash | 1,500 |
 | Telemetry rows after restart (deduplicated view / raw files) | 3,672 / 3,672 |
-| Restart to caught up | 0.84 s |
+| Restart to caught up | 0.77 s |
 
 The restarted consumer resumes from the lake's checkpoint, rewrites the
 uncommitted batch onto the same file names, and continues: nothing lost, nothing

@@ -1,0 +1,20 @@
+{
+  "model": "quadratic ridge regression (lambda=1, standardized inputs)",
+  "target": "conv_gc",
+  "inputs": [
+    "T_C",
+    "tau_min",
+    "ratio",
+    "cat_mol_pct"
+  ],
+  "trained_on": {
+    "dataset": "dev/features/v0001",
+    "content_sha256": "ba9379837857acd3a5a41221fabaa8c714b8a3da9b4aedd0540a6b569eda6a2f",
+    "rows": 3100,
+    "code_revision": "20c4d9ff747d750c767ff9332dc6f7ca84312fb2"
+  },
+  "leave_one_out": {
+    "rmse_points": 7.01,
+    "mean_predictor_rmse_points": 28.26
+  }
+}

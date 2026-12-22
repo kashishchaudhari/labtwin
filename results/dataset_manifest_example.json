@@ -1,0 +1,205 @@
+{
+  "dataset": "features",
+  "tenant": "dev",
+  "version": 1,
+  "id": "dev/features/v0001",
+  "content_sha256": "ba9379837857acd3a5a41221fabaa8c714b8a3da9b4aedd0540a6b569eda6a2f",
+  "file_sha256": "51113a7bdbc02d49f39dc2085314d00fe53d4a5c8b1a0ef837b6b518dd61dc5b",
+  "rows": 3100,
+  "created_at": "2026-12-22T00:25:37.615627+00:00",
+  "parent": null,
+  "license": "CC-BY-4.0",
+  "columns": [
+    {
+      "name": "run_id",
+      "role": "id",
+      "type": "string",
+      "description": "run identifier (campaign-decision-attempt)"
+    },
+    {
+      "name": "campaign_id",
+      "role": "id",
+      "type": "string",
+      "description": "campaign or manual job"
+    },
+    {
+      "name": "decision_seq",
+      "role": "id",
+      "type": "integer",
+      "description": "decision number within the campaign"
+    },
+    {
+      "name": "optimizer",
+      "role": "context",
+      "type": "string",
+      "description": "who chose these conditions"
+    },
+    {
+      "name": "T_C",
+      "role": "input",
+      "type": "number",
+      "unit": "degC",
+      "description": "reactor temperature setpoint"
+    },
+    {
+      "name": "tau_min",
+      "role": "input",
+      "type": "number",
+      "unit": "min",
+      "description": "residence time"
+    },
+    {
+      "name": "ratio",
+      "role": "input",
+      "type": "number",
+      "unit": "mol/mol",
+      "description": "ethanol : acetic acid"
+    },
+    {
+      "name": "cat_mol_pct",
+      "role": "input",
+      "type": "number",
+      "unit": "mol%",
+      "description": "HCl relative to acetic acid"
+    },
+    {
+      "name": "q_a_ml_min",
+      "role": "input",
+      "type": "number",
+      "unit": "mL/min",
+      "description": "commanded flow, pump A (acetic acid)"
+    },
+    {
+      "name": "q_b_ml_min",
+      "role": "input",
+      "type": "number",
+      "unit": "mL/min",
+      "description": "commanded flow, pump B (ethanol)"
+    },
+    {
+      "name": "q_c_ml_min",
+      "role": "input",
+      "type": "number",
+      "unit": "mL/min",
+      "description": "commanded flow, pump C (HCl in ethanol)"
+    },
+    {
+      "name": "t_block_c",
+      "role": "sensor",
+      "type": "number",
+      "unit": "degC",
+      "description": "measured block temperature, steady state"
+    },
+    {
+      "name": "p_bar",
+      "role": "sensor",
+      "type": "number",
+      "unit": "bar(g)",
+      "description": "measured pressure, steady state"
+    },
+    {
+      "name": "flow_a_ml_min",
+      "role": "sensor",
+      "type": "number",
+      "unit": "mL/min",
+      "description": "measured flow A, steady state"
+    },
+    {
+      "name": "flow_b_ml_min",
+      "role": "sensor",
+      "type": "number",
+      "unit": "mL/min",
+      "description": "measured flow B, steady state"
+    },
+    {
+      "name": "flow_c_ml_min",
+      "role": "sensor",
+      "type": "number",
+      "unit": "mL/min",
+      "description": "measured flow C, steady state"
+    },
+    {
+      "name": "ir_conversion_ss",
+      "role": "sensor",
+      "type": "number",
+      "unit": "fraction",
+      "description": "inline FTIR conversion, steady state"
+    },
+    {
+      "name": "steady_at_min",
+      "role": "sensor",
+      "type": "number",
+      "unit": "min",
+      "description": "time to steady state"
+    },
+    {
+      "name": "conv_gc",
+      "role": "target",
+      "type": "number",
+      "unit": "fraction",
+      "description": "acetic acid conversion by GC (the record)"
+    },
+    {
+      "name": "etcl_ratio",
+      "role": "target",
+      "type": "number",
+      "unit": "mol/mol",
+      "description": "ethyl chloride per ethyl acetate (impurity)"
+    },
+    {
+      "name": "etoac_mmol_h",
+      "role": "target",
+      "type": "number",
+      "unit": "mmol/h",
+      "description": "ethyl acetate production rate"
+    },
+    {
+      "name": "ir_sha256",
+      "role": "provenance",
+      "type": "string",
+      "description": "raw IR spectrum (JCAMP-DX)"
+    },
+    {
+      "name": "gc_sha256",
+      "role": "provenance",
+      "type": "string",
+      "description": "raw GC chromatogram (CSV)"
+    },
+    {
+      "name": "peaks_sha256",
+      "role": "provenance",
+      "type": "string",
+      "description": "GC peak table (JSON)"
+    },
+    {
+      "name": "calibration_id",
+      "role": "provenance",
+      "type": "string",
+      "description": "instrument calibration state in force"
+    }
+  ],
+  "description": "Data dictionary for the 'features' dataset: one row per run that passed the quality gate, which is exactly what the twin learns from. Inputs are what the optimizer controls, sensors are steady-state means of the last 6 telemetry readings, targets are GC results. Every row links back to its raw files by SHA-256.",
+  "provenance": {
+    "source": "/tmp/labtwin_events.jsonl.gz",
+    "lake_position": 1029079,
+    "lake_events": 1029079,
+    "query": "SELECT s.run_id, s.campaign_id, s.decision_seq, s.optimizer, s.T_C, s.tau_min, s.ratio, s.cat_mol_pct, s.q_a_ml_min, s.q_b_ml_min, s.q_c_ml_min, s.t_block_c, s.p_bar, s.flow_a_ml_min, s.flow_b_ml_min, s.flow_c_ml_min, s.ir_conversion_ss, s.steady_at_min, s.conv_gc, s.etcl_ratio, s.etoac_mmol_h, s.ir_sha256, s.gc_sha256, s.peaks_sha256, s.calibration_id FROM run_summary s WHERE s.status = 'accepted' AND s.used_for_learning ORDER BY s.run_id",
+    "code_revision": "20c4d9ff747d750c767ff9332dc6f7ca84312fb2",
+    "contracts": {
+      "channels.json": "4f3377fe8c4ab47d",
+      "events.schema.json": "d35f0ea5a51dcf3b",
+      "features.json": "7ef522f7b34f3021",
+      "pronto_channels.json": "d33623fe3cb61009",
+      "reagents.json": "5bb1ebd0145f2660",
+      "safety.json": "d478c593c2b0d8d4",
+      "state_machine.json": "e630706baeac9fe2",
+      "topics.json": "5fd329be20d228ae"
+    },
+    "safety_envelope_version": "1.0"
+  },
+  "formats": [
+    "parquet",
+    "csv",
+    "json"
+  ]
+}

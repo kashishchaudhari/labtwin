@@ -41,7 +41,10 @@ while (telemetry < target) {
   const fr = mulberry32(seed + 5);
   for (let d = 0; d < 25; d++) {
     const f = fr() < 0.1 ? faults[Math.floor(fr() * faults.length)] : null;
-    runs += (await p.step({ faults: f ? { [f]: true } : {} })).length;
+    // random feasible conditions every time (with learn: false the pipeline would otherwise
+    // repeat the standard first run), so the data also works as a training set
+    const plan = OPTIMIZERS.random.propose({ twin: p.twin, spec: DEFAULT_SPEC, rng: p.rng });
+    runs += (await p.step({ cond: plan.cond, faults: f ? { [f]: true } : {} })).length;
   }
   campaigns++;
   if (campaigns % 20 === 0) console.log(`${campaigns} campaigns, ${runs} runs, ${telemetry.toLocaleString()} telemetry rows`);

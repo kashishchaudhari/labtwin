@@ -5,73 +5,72 @@
     "decisions": 40,
     "pace_ms_per_rig_minute": 40,
     "events": 14075,
-    "producer_seconds": 53.51,
-    "micro_batches": 40,
+    "producer_seconds": 60.48,
+    "micro_batches": 39,
     "median_batch_lines": 313,
     "latency_ms": {
       "produced_to_broker": {
         "p50": 6.0,
-        "p95": 10.0,
-        "p99": 10.0
+        "p95": 14.0,
+        "p99": 14.0
       },
       "broker_to_lake": {
-        "p50": 117.9,
-        "p95": 159.6,
-        "p99": 159.6
+        "p50": 124.6,
+        "p95": 175.6,
+        "p99": 175.6
       },
       "produced_to_lake": {
-        "p50": 127.1,
-        "p95": 169.6,
-        "p99": 169.6,
-        "max": 375.8
+        "p50": 132.9,
+        "p95": 189.6,
+        "p99": 189.6,
+        "max": 732.1
       }
     },
-    "wall_seconds": 58.3
+    "wall_seconds": 65.2
   },
   "live_burst": {
     "decisions": 40,
     "pace_ms_per_rig_minute": 0,
     "events": 14075,
-    "producer_seconds": 52.14,
-    "micro_batches": 41,
+    "producer_seconds": 56.63,
+    "micro_batches": 40,
     "median_batch_lines": 313,
     "latency_ms": {
       "produced_to_broker": {
-        "p50": 520.0,
-        "p95": 2414.0,
-        "p99": 2569.0
+        "p50": 599.0,
+        "p95": 2497.0,
+        "p99": 2976.0
       },
       "broker_to_lake": {
-        "p50": 108.3,
-        "p95": 139.2,
-        "p99": 155.7
+        "p50": 123.6,
+        "p95": 182.3,
+        "p99": 446.3
       },
       "produced_to_lake": {
-        "p50": 620.7,
-        "p95": 2513.1,
-        "p99": 2700.9,
-        "max": 2700.9
+        "p50": 689.9,
+        "p95": 2622.9,
+        "p99": 3076.9,
+        "max": 3077.9
       }
     },
-    "wall_seconds": 57.4
+    "wall_seconds": 61.4
   },
   "throughput": {
-    "events": 1027885,
-    "produce_seconds": 4.9,
-    "produce_events_per_s": 211015,
-    "consume_seconds": 14.0,
-    "consume_events_per_s": 73303,
+    "events": 1029079,
+    "produce_seconds": 5.8,
+    "produce_events_per_s": 178468,
+    "consume_seconds": 15.9,
+    "consume_events_per_s": 64634,
     "consumed_all": true,
-    "telemetry_rows": 1005210,
+    "telemetry_rows": 1006375,
     "telemetry_duplicates": 0,
     "balanced": true
   },
   "crash": {
     "exit_code": 17,
     "lines_committed_before_crash": 1500,
-    "lines_reread_after_restart": 500,
     "telemetry_rows": 3672,
     "telemetry_raw_rows": 3672,
-    "restart_to_caught_up_seconds": 0.84
+    "restart_to_caught_up_seconds": 0.77
   }
 }

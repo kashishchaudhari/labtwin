@@ -71,7 +71,7 @@ def main():
     (ROOT / "results" / "stack_report.md").write_text(f"""# Distributed stack vs single process
 
 {report['machine']}. Distributed time runs from the API accepting the request to the
-lake showing the campaign completed (planner -> rig -> gate -> planner for every run,
+lake showing the campaign completed (planner -> scheduler -> rig -> gate -> planner for every run,
 each hop a Kafka transaction, plus the lake consumer and the API read). Single-process
 time includes starting Node.
 

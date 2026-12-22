@@ -6,9 +6,9 @@
       "optimizer": "twin",
       "decisions": 10,
       "runs": 12,
-      "single_process_s": 3.8,
-      "distributed_s": 6.1,
-      "overhead_per_run_ms": 195,
+      "single_process_s": 4.2,
+      "distributed_s": 7.5,
+      "overhead_per_run_ms": 274,
       "identical_to_single_process": true
     },
     {
@@ -16,9 +16,9 @@
       "optimizer": "hybrid",
       "decisions": 12,
       "runs": 14,
-      "single_process_s": 5.6,
-      "distributed_s": 8.2,
-      "overhead_per_run_ms": 187,
+      "single_process_s": 5.5,
+      "distributed_s": 9.3,
+      "overhead_per_run_ms": 269,
       "identical_to_single_process": true
     },
     {
@@ -26,9 +26,9 @@
       "optimizer": "gp",
       "decisions": 20,
       "runs": 25,
-      "single_process_s": 10.1,
-      "distributed_s": 15.8,
-      "overhead_per_run_ms": 227,
+      "single_process_s": 10.7,
+      "distributed_s": 18.1,
+      "overhead_per_run_ms": 296,
       "identical_to_single_process": true
     }
   ]

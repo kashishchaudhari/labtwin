@@ -8,7 +8,10 @@ for _p in (ROOT / "api", ROOT / "lakehouse"):
         _sys.path.insert(0, str(_p))
 
 import hashlib
+import json
 import sqlite3
+import subprocess
+import sys
 
 import pytest
 from fastapi.testclient import TestClient
@@ -43,6 +46,7 @@ def client(tmp_path_factory):
     pub = FakePublisher()
     c = TestClient(create_app(s, pub))
     c.publisher = pub
+    c.app_state_lake = d / "lake"
     return c
 
 
@@ -169,3 +173,49 @@ def test_api_keys_map_to_tenants(tmp_path):
 def test_the_envelope_is_published(client):
     s = client.get("/safety").json()
     assert s["envelope"]["rig"]["rated_pressure_bar_g"] == 10.0 and "sodium_hypochlorite" in s["reagents"]["reagents"]
+
+
+# ---------- FAIR storage and provenance ----------
+
+def test_a_run_is_published_as_an_ord_style_record_with_verifiable_raw_files(client):
+    run_id = client.get("/campaigns/lt-7-cb67afc3").json()["runs"][0]["run_id"]
+    rec = client.get(f"/runs/{run_id}/ord").json()
+    assert rec["reaction_id"] == run_id and set(rec["inputs"]) == {"pump_A", "pump_B", "pump_C"}
+    assert rec["inputs"]["pump_C"]["components"][0]["reaction_role"] == "CATALYST"
+    assert rec["conditions"]["temperature"]["setpoint"]["units"] == "CELSIUS"
+    ir = rec["outcomes"][0]["analyses"]["ir"]["data"]
+    jdx = client.get(ir["url"])
+    assert hashlib.sha256(jdx.content).hexdigest() == ir["sha256"]
+    header = dict(line[2:].split("=", 1) for line in jdx.text.splitlines() if line.startswith("##") and "=" in line)
+    assert header["JCAMP-DX"] == "4.24" and header["XUNITS"] == "1/CM" and header["YUNITS"] == "ABSORBANCE" and header["NPOINTS"] == "126"
+    assert len(client.get("/campaigns/lt-7-cb67afc3/ord").json()["reactions"]) == 12
+
+
+def test_datasets_are_versioned_by_content_and_verified(client, tmp_path):
+    r = client.post("/datasets/features/versions")
+    assert r.status_code == 201
+    m = r.json()
+    v = client.get("/campaigns/lt-7-cb67afc3").json()
+    assert m["rows"] == v["accepted"] and m["version"] == 1 and m["license"] == "CC-BY-4.0"
+    units = {c["name"]: c.get("unit") for c in m["columns"]}
+    assert units["T_C"] == "degC" and units["etoac_mmol_h"] == "mmol/h" and m["provenance"]["lake_events"] > 0
+    again = client.post("/datasets/features/versions")
+    assert again.status_code == 200 and again.json()["created"] is False and again.json()["id"] == m["id"]   # same content, same version
+    csv_rows = client.get("/datasets/features/versions/1/data?format=csv").text.strip().splitlines()
+    assert len(csv_rows) == m["rows"] + 1
+    pq_bytes = client.get("/datasets/features/versions/1/data?format=parquet").content
+    assert hashlib.sha256(pq_bytes).hexdigest() == m["file_sha256"]
+    rows = client.get("/datasets/features/versions/1/data?format=json").json()
+    status = {r["run_id"]: r["status"] for r in v["runs"]}
+    assert all(status[r["run_id"]] == "accepted" for r in rows)              # only data the twin may learn from
+    assert client.post("/datasets/runs/versions").json()["rows"] == 12
+    # the ML loop trains on a pinned, hash-checked version and records it
+    lake = client.app_state_lake
+    out = subprocess.run([sys.executable, str(ROOT / "scripts" / "train_from_dataset.py"), "--lake", str(lake), "--version", "1",
+                          "--out", str(tmp_path / "card.json")], capture_output=True, text=True, check=True)
+    card = json.loads((tmp_path / "card.json").read_text())
+    assert card["trained_on"]["dataset"] == m["id"] and card["trained_on"]["content_sha256"] == m["content_sha256"]
+    # tampering with a published version is detected
+    path = lake / "datasets" / "dev" / "features" / "v0001" / "data.parquet"
+    path.write_bytes(path.read_bytes()[:-10] + b"0123456789")
+    assert client.get("/datasets/features/versions/1/data").status_code == 500
